@@ -19,6 +19,54 @@ def tile(k, name, line):
             '<b>%s</b><span>%s</span></button>') % (k, ICONS[k], name, line)
 
 css_new = r'''
+
+  /* ---- Tape Measure: brushed stainless body, ivory keys, brittle memory keys ---- */
+  .grain, .screw { display:none; }
+  body.fit .card { position:relative; overflow:hidden; border-radius:24px; border:1px solid #6f767d; --tx:0; --ty:0;
+    background:linear-gradient(90deg,#c3c8cd 0%,#e9ecee 9%,#f8f9fa 14%,#cfd4d8 24%,#b4bac0 36%,#dde1e4 47%,#f2f4f5 52%,#c9ced3 61%,#a9b0b6 74%,#d6dade 85%,#eef0f2 92%,#bfc5ca 100%);
+    box-shadow:inset 0 2px 0 rgba(255,255,255,.95), inset 0 -3px 4px rgba(40,46,52,.35), inset 2px 0 2px rgba(255,255,255,.5), inset -2px 0 3px rgba(40,46,52,.25), 0 10px 24px rgba(0,0,0,.4); }
+  body.fit .grain { display:block; position:absolute; inset:0; width:100%; height:100%; opacity:.55; mix-blend-mode:overlay; pointer-events:none; }
+  body.fit .grain.g2 { opacity:.18; mix-blend-mode:multiply; }
+  body.fit #v-tape { position:relative; z-index:1; }
+  body.fit .screw { display:block; position:absolute; top:9px; width:10px; height:10px; border-radius:50%; z-index:2;
+    background:radial-gradient(circle at 35% 30%,#fff 0,#c3c8cd 35%,#7b8188 75%,#5d6369 100%); box-shadow:0 1px 1px rgba(0,0,0,.45), inset 0 -1px 1px rgba(0,0,0,.3); }
+  body.fit .screw:after { content:""; position:absolute; left:2px; right:2px; top:4.5px; height:1px; background:#4a4f54; transform:rotate(-30deg); }
+  body.fit .screw.sl { left:9px; } body.fit .screw.sr { right:9px; }
+  body.fit .ttitle { color:#3a4046; text-transform:uppercase; letter-spacing:.14em; font-size:.88rem; font-weight:800; text-shadow:0 1px 0 rgba(255,255,255,.9), 0 -1px 0 rgba(0,0,0,.2); }
+  body.fit #v-tape .chips, body.fit .tgl, body.fit .tcap { color:#3d434a; font-weight:600; text-shadow:0 1px 0 rgba(255,255,255,.8); }
+  body.fit #v-tape .key, body.fit #v-tape .chips button, body.fit .sw2 {
+    background:radial-gradient(120% 90% at 50% 0%,#fffdf6 0%,#f6f0e0 45%,#e9dfc6 100%); color:#2b2620; border:1px solid #b8aa88;
+    box-shadow:inset 0 1px 0 #fffef9, inset 0 -2px 2px rgba(150,130,90,.25), 0 2px 0 #a89a78, 0 3px 5px rgba(0,0,0,.28); }
+  body.fit #v-tape .key:active { transform:translateY(2px); box-shadow:inset 0 1px 0 #fffef9, 0 0 0 #a89a78, 0 1px 2px rgba(0,0,0,.25); }
+  body.fit #v-tape .key.fr, body.fit #v-tape .key.unit, body.fit #v-tape .key.op { color:#1e4a86; }
+  body.fit #v-tape .key.fn { color:#6b5f4a; }
+  body.fit .home svg { stroke:#2b2620; }
+  body.fit #v-tape .chips button.on, body.fit .sw2[aria-checked="true"] { background:linear-gradient(180deg,#3a3f44,#1d2125); color:#f2c230; border-color:#121417; box-shadow:inset 0 1px 0 #555, 0 2px 0 #0c0e10; }
+  body.fit .sw2 i { background:#8a7f68; } body.fit .sw2[aria-checked="true"] i { background:#f2c230; }
+  body.fit #v-tape .key.eq { background:radial-gradient(120% 90% at 50% 0%,#ffb27a 0%,#f07a2c 55%,#d9601a 100%); color:#fff; border-color:#a9440d;
+    box-shadow:inset 0 1px 0 #ffd2b0, 0 2px 0 #9a3c0a, 0 3px 5px rgba(0,0,0,.3); }
+  body.fit #v-tape .disp { background:linear-gradient(180deg,#1a1f23,#0b0e10); border:3px solid #a9b0b6; border-top-color:#7d848b; border-bottom-color:#e6e9ec;
+    box-shadow:inset 0 3px 8px rgba(0,0,0,.85), 0 1px 0 rgba(255,255,255,.9); }
+  body.fit #v-tape .cexpr { color:#8fa0ad; } body.fit #v-tape .cres { color:#e9f1f6; } body.fit #v-tape .cres.bad { color:#ff6b6b; }
+  body.fit #v-tape .csub { color:#9fb0bc; } body.fit #v-tape .cmem { color:#f2c230; }
+  body.fit .tR { border-left:1px solid #7f868d; box-shadow:inset 1px 0 0 rgba(255,255,255,.85); }
+  body.fit .tdiv { border-top:1px solid #7f868d; box-shadow:inset 0 1px 0 rgba(255,255,255,.85); }
+  body.fit #v-tape .key.mem { position:relative; overflow:hidden; color:#fff3dc; border-color:#5e3010;
+    background:radial-gradient(140% 120% at 30% 20%,#d9963f 0%,#b56a22 45%,#8a4614 80%,#6d3510 100%);
+    box-shadow:inset 0 -3px 4px rgba(60,25,0,.45), 0 2px 0 #4c260b, 0 3px 5px rgba(0,0,0,.35); }
+  .key.mem b { position:relative; z-index:3; font-weight:700; letter-spacing:.04em; text-shadow:0 1px 1px rgba(60,25,0,.8); }
+  .key.mem .fl, .key.mem .gl { display:none; }
+  body.fit .key.mem .fl { display:block; position:absolute; inset:-8px; z-index:1; pointer-events:none; will-change:transform; }
+  body.fit .key.mem .fl.a { transform:translate(calc(var(--tx) * 4px), calc(var(--ty) * 4px));
+    background:radial-gradient(3px 2px at 18% 62%,#f2c98a 0 60%,transparent 70%), radial-gradient(4px 3px at 41% 72%,#e8b56e 0 55%,transparent 70%),
+      radial-gradient(2px 2px at 63% 50%,#f6d49b 0 60%,transparent 75%), radial-gradient(5px 3px at 82% 66%,#dca25a 0 50%,transparent 70%),
+      radial-gradient(4px 2px at 52% 82%,#f0c582 0 50%,transparent 72%), radial-gradient(3px 2px at 9% 35%,#f4d29c 0 55%,transparent 72%),
+      radial-gradient(2px 3px at 92% 30%,#eec27f 0 55%,transparent 72%); }
+  body.fit .key.mem .fl.b { opacity:.85; transform:translate(calc(var(--tx) * 1.6px), calc(var(--ty) * 1.6px));
+    background:radial-gradient(3px 3px at 30% 40%,#7a3e12 0 60%,transparent 75%), radial-gradient(2px 2px at 74% 38%,#6a3410 0 60%,transparent 75%),
+      radial-gradient(3px 2px at 58% 64%,#5e2c0c 0 55%,transparent 75%), radial-gradient(2px 2px at 16% 76%,#6e3510 0 55%,transparent 75%); }
+  body.fit .key.mem .gl { display:block; position:absolute; inset:0; z-index:2; pointer-events:none;
+    background:radial-gradient(90% 55% at calc(50% + var(--tx) * 30%) calc(0% + var(--ty) * 12%), rgba(255,255,255,.6) 0%, rgba(255,255,255,.14) 40%, rgba(255,255,255,0) 60%); }
   .top { display:flex; align-items:flex-start; gap:10px; }
   .top > div { flex:1; min-width:0; }
   .back { flex:none; width:38px; height:38px; padding:0; margin-top:-2px; font-size:1.6rem; line-height:1; background:var(--field); color:var(--fg); border:1px solid var(--line); }
@@ -107,7 +155,10 @@ css_new = r'''
 '''
 
 body = '''<body>
-<div class="card">
+<div class="card" id="card">
+  <svg class="grain" aria-hidden="true"><filter id="brA" x="0" y="0" width="100%%" height="100%%"><feTurbulence type="fractalNoise" baseFrequency="0.003 0.9" numOctaves="3" seed="7"/><feColorMatrix type="saturate" values="0"/></filter><rect width="100%%" height="100%%" filter="url(#brA)"/></svg>
+  <svg class="grain g2" aria-hidden="true"><filter id="brB" x="0" y="0" width="100%%" height="100%%"><feTurbulence type="fractalNoise" baseFrequency="0.0015 0.35" numOctaves="2" seed="21"/><feColorMatrix type="saturate" values="0"/></filter><rect width="100%%" height="100%%" filter="url(#brB)"/></svg>
+  <span class="screw sl"></span><span class="screw sr"></span>
   <div class="top" id="top">
     <button type="button" class="back hidden" id="back" aria-label="Back to the toolbox">‹</button>
     <div><h1 id="title">Dear Family Toolbox</h1><div class="sub" id="subt"></div></div>

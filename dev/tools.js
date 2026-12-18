@@ -2,6 +2,26 @@
   var $ = function (id) { return document.getElementById(id); };
   function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
 
+  // ---------- Tilt (moves the brittle flecks on the Tape Measure) ----------
+  var tiltOn = false, tgt = [0, 0], cur = [0, 0], tiltRaf = 0, askedPerm = false;
+  function onOrient(e) { if (e.gamma == null) return; tgt = [Math.max(-1, Math.min(1, e.gamma / 25)), Math.max(-1, Math.min(1, (e.beta - 45) / 25))]; }
+  function tiltLoop() {
+    cur[0] += (tgt[0] - cur[0]) * 0.15; cur[1] += (tgt[1] - cur[1]) * 0.15;
+    var c = document.getElementById("card");
+    c.style.setProperty("--tx", cur[0].toFixed(3)); c.style.setProperty("--ty", cur[1].toFixed(3));
+    tiltRaf = requestAnimationFrame(tiltLoop);
+  }
+  function tilt(on) {
+    if (on === tiltOn) return;
+    tiltOn = on;
+    if (on) { window.addEventListener("deviceorientation", onOrient); tiltRaf = requestAnimationFrame(tiltLoop); }
+    else { window.removeEventListener("deviceorientation", onOrient); cancelAnimationFrame(tiltRaf); }
+  }
+  document.addEventListener("pointerdown", function () { // iPhone asks once, on the first tap in the Tape Measure
+    if (!tiltOn || askedPerm) return; askedPerm = true;
+    if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === "function") DeviceOrientationEvent.requestPermission().catch(function () {});
+  });
+
   // ---------- Router ----------
   var VIEWS = {
     home:      ["Dear Family Toolbox", "Handy tools, right on your phone."],
@@ -19,6 +39,7 @@
     $("subt").textContent = VIEWS[v][1];
     $("back").classList.toggle("hidden", v === "home");
     document.body.classList.toggle("fit", v === "tape");
+    tilt(v === "tape");
     document.title = v === "home" ? "Dear Family Toolbox" : VIEWS[v][0] + " · Dear Family Toolbox";
     window.scrollTo(0, 0);
   }
@@ -131,7 +152,11 @@
       pd[1].forEach(function (row) { row.forEach(function (k) {
         var b = document.createElement("button"); b.type = "button";
         var key = k[0], label = k[1] || k[0], cls = k[2] || "";
-        b.className = "key " + cls; b.textContent = label; b.setAttribute("data-k", key);
+        b.className = "key " + cls; b.setAttribute("data-k", key);
+        if (cls === "mem") { // brittle candy key: two fleck layers + gloss that drift with tilt
+          ["fl b", "fl a", "gl"].forEach(function (c) { var sp = document.createElement("span"); sp.className = c; b.appendChild(sp); });
+          var lb = document.createElement("b"); lb.textContent = label; b.appendChild(lb);
+        } else b.textContent = label;
         if (k[3]) b.style.gridColumn = "span " + k[3];
         b.addEventListener("click", function () { press(key); if (navigator.vibrate) navigator.vibrate(5); });
         pad.appendChild(b);
@@ -269,7 +294,7 @@
   var tape = makeCalc({
     id: "tape", empty: "0″",
     pads: [
-      ["tape-mem", [[["MC", "MC", "fn"], ["M+", "M+", "fn"], ["M−", "M−", "fn"], ["MR", "MR", "fn"]]]],
+      ["tape-mem", [[["MC", "MC", "mem"], ["M+", "M+", "mem"], ["M−", "M−", "mem"], ["MR", "MR", "mem"]]]],
       ["tape-L", [
         [["C", "C", "fn"], ["±", "±", "fn"]],
         [["1"], ["2"]], [["3"], ["4"]], [["5"], ["6"]], [["7"], ["8"]], [["9"], ["0"]],
