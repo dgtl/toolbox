@@ -32,8 +32,17 @@
   var OPS = "+−×÷→";
   function makeCalc(o) {
     var expr = "", done = false;
-    var exprEl = $(o.id + "-expr"), resEl = $(o.id + "-res"), subEl = $(o.id + "-sub"), pad = $(o.id + "-pad");
-    function pretty(s) { return s.replace(/'/g, "′").replace(/"/g, "″"); }
+    var exprEl = $(o.id + "-expr"), resEl = $(o.id + "-res"), subEl = $(o.id + "-sub"), memEl = $(o.id + "-memi");
+    var mem = null;
+    try { mem = JSON.parse(store("tb-mem-" + o.id) || "null"); } catch (e) { mem = null; }
+    function pretty(s) { return s.replace(/'/g, "′").replace(/"/g, "″").replace(/-/g, "−"); }
+    function lastOp() { var i = -1; for (var c = 0; c < OPS.length; c++) i = Math.max(i, expr.lastIndexOf(" " + OPS[c] + " ")); return i; }
+    function cutLastTerm() { var i = lastOp(); expr = i < 0 ? "" : expr.slice(0, i + 3); }
+    function showMem() {
+      if (!memEl) return;
+      memEl.textContent = mem ? "M " + o.recallLabel(mem) : "";
+      store("tb-mem-" + o.id, JSON.stringify(mem));
+    }
     function show(final) {
       exprEl.textContent = expr ? pretty(expr) : "\u00a0";
       subEl.innerHTML = "";
@@ -51,6 +60,32 @@
       return r;
     }
     function press(k) {
+      if (k === "MC") { mem = null; showMem(); return; }
+      if (k === "M+" || k === "M−") {
+        var cur; try { cur = o.evaluate(expr).raw; } catch (e) { cur = null; }
+        if (!cur || cur.d > 1) return;
+        var sg = k === "M+" ? 1 : -1;
+        if (!mem) mem = { v: sg * cur.v, d: cur.d };
+        else mem = { v: mem.v + sg * cur.v, d: Math.max(mem.d, cur.d) };
+        showMem(); return;
+      }
+      if (k === "MR") {
+        if (!mem) return;
+        if (done) { expr = ""; done = false; }
+        cutLastTerm(); expr += o.recall(mem); show(); return;
+      }
+      if (k === "±") {
+        if (done) done = false;
+        var i = lastOp(), head = i < 0 ? "" : expr.slice(0, i + 3), term = i < 0 ? expr : expr.slice(i + 3);
+        if (!term.trim()) return;
+        term = term.charAt(0) === "-" ? term.slice(1) : "-" + term;
+        expr = head + term; show(); return;
+      }
+      if (k.indexOf("F:") === 0) {
+        if (done) { expr = ""; done = false; }
+        if (/[\d.']$/.test(expr)) expr += " ";
+        expr += k.slice(2); show(); return;
+      }
       if (k === "C") { expr = ""; done = false; resEl.dataset.last = ""; show(); return; }
       if (k === "⌫") { expr = done ? "" : expr.replace(/\s*[+−×÷→]\s*$|.$/, ""); done = false; show(); return; }
       if (k === "=") {
@@ -69,16 +104,18 @@
       if (k === " ") { if (/\S$/.test(expr)) expr += " "; show(); return; }
       expr += k; show();
     }
-    o.keys.forEach(function (row) {
-      row.forEach(function (k) {
+    (o.pads || [[o.id + "-pad", o.keys]]).forEach(function (pd) {
+      var pad = $(pd[0]);
+      pd[1].forEach(function (row) { row.forEach(function (k) {
         var b = document.createElement("button"); b.type = "button";
         var key = k[0], label = k[1] || k[0], cls = k[2] || "";
         b.className = "key " + cls; b.textContent = label;
         if (k[3]) b.style.gridColumn = "span " + k[3];
         b.addEventListener("click", function () { press(key); if (navigator.vibrate) navigator.vibrate(5); });
         pad.appendChild(b);
-      });
+      }); });
     });
+    showMem();
     show();
     return { press: press, refresh: function () { show(done); } };
   }
@@ -96,7 +133,7 @@
       if (i % 2) opl.push(parts[i]);
       else {
         var t = parts[i].trim(), neg = false;
-        if (t.charAt(0) === "−") { neg = true; t = t.slice(1).trim(); }
+        if (t.charAt(0) === "−" || t.charAt(0) === "-") { neg = true; t = t.slice(1).trim(); }
         var v = parseTerm(t); if (neg) v.v = -v.v; vals.push(v);
       }
     }
@@ -152,7 +189,7 @@
     var keep = inch && fi.f ? inch + " " + fi.f : inch ? String(inch) : fi.f || "0";
     return {
       s: (neg ? "−" : "") + (ft ? ft + "′ " : "") + show + "″",
-      c: (neg ? "−" : "") + (ft ? ft + "' " : "") + keep + '"'
+      c: (neg ? "-" : "") + (ft ? ft + "' " : "") + keep + '"'
     };
   }
   function fmtIn(inches, p) {
@@ -161,14 +198,21 @@
   }
   var tape = makeCalc({
     id: "tape", empty: "0″",
-    keys: [
-      [["C", "C", "fn"], ["⌫", "⌫", "fn"], ["÷", "÷", "op"], ["×", "×", "op"]],
-      [["7"], ["8"], ["9"], ["−", "−", "op"]],
-      [["4"], ["5"], ["6"], ["+", "+", "op"]],
-      [["1"], ["2"], ["3"], ["'", "ft ′", "unit"]],
-      [["0"], ["."], ["/", "⁄"], ['"', "in ″", "unit"]],
-      [[" ", "space", "fn", 2], ["=", "=", "eq", 2]]
+    pads: [
+      ["tape-mem", [[["MC", "MC", "fn"], ["M+", "M+", "fn"], ["M−", "M−", "fn"], ["MR", "MR", "fn"]]]],
+      ["tape-L", [[["C", "C", "fn"], ["±", "±", "fn"]], [["1"], ["2"]], [["3"], ["4"]], [["5"], ["6"]], [["7"], ["8"]], [["9"], ["0"]], [["."], ["⌫", "⌫", "fn"]]]],
+      ["tape-R", [
+        [["'", "ft ′", "unit", 3], ['"', "in ″", "unit", 3]],
+        [["F:1/16", "1/16", "frac", 2], ["F:1/8", "1/8", "frac", 2], ["F:3/16", "3/16", "frac", 2]],
+        [["F:1/4", "1/4", "frac", 2], ["F:5/16", "5/16", "frac", 2], ["F:3/8", "3/8", "frac", 2]],
+        [["F:7/16", "7/16", "frac", 2], ["F:1/2", "1/2", "frac", 2], ["F:9/16", "9/16", "frac", 2]],
+        [["F:5/8", "5/8", "frac", 2], ["F:11/16", "11/16", "frac", 2], ["F:3/4", "3/4", "frac", 2]],
+        [["F:13/16", "13/16", "frac", 2], ["F:7/8", "7/8", "frac", 2], ["F:15/16", "15/16", "frac", 2]]
+      ]],
+      ["tape-ops", [[["+", "+", "op"], ["−", "−", "op"], ["×", "×", "op"], ["÷", "÷", "op"], ["=", "=", "eq"]]]]
     ],
+    recall: function (m) { return m.d === 1 ? fmtFtIn(m.v, prec).c : String(+m.v.toFixed(6)); },
+    recallLabel: function (m) { return m.d === 1 ? fmtFtIn(m.v, prec).s : nice(m.v, 4); },
     evaluate: function (s) {
       var r = evalExpr(s, tapeTerm, dimOps());
       var exact = Math.abs(Math.round(r.v * prec) - r.v * prec) < 1e-6;
@@ -178,12 +222,12 @@
         lines.push(nice(r.v, 4) + " in · " + nice(r.v / 12, 4) + " ft");
         lines.push(nice(r.v * 25.4, 1) + " mm · " + nice(r.v * 2.54, 2) + " cm");
         if (!exact) lines.push("Rounded to the nearest 1/" + prec + "″");
-        return { main: (exact ? "" : "≈ ") + f.s, lines: lines, carry: f.c };
+        return { main: (exact ? "" : "≈ ") + f.s, lines: lines, carry: f.c, raw: r };
       }
       if (r.d === 2) {
-        return { main: nice(r.v / 144, 2) + " sq ft", lines: [nice(r.v, 2) + " sq in", nice(r.v * 0.00064516, 3) + " m²"] };
+        return { main: nice(r.v / 144, 2) + " sq ft", lines: [nice(r.v, 2) + " sq in", nice(r.v * 0.00064516, 3) + " m²"], raw: r };
       }
-      return { main: nice(r.v, 4), lines: [], carry: String(+r.v.toFixed(6)) };
+      return { main: nice(r.v, 4), lines: [], carry: String(+r.v.toFixed(6)), raw: r };
     }
   });
   function markPrec() {

@@ -40,6 +40,17 @@ css_new = r'''
   .key.unit { color:var(--acc); font-size:1.05rem; }
   .key.fn { color:var(--mut); font-size:1.05rem; }
   .key.eq { background:var(--acc); color:var(--on); border-color:var(--acc); font-size:1.5rem; }
+  .disp { position:relative; }
+  .cmem { position:absolute; left:14px; top:12px; font-size:.78rem; font-weight:600; color:var(--acc); }
+  .tmem { display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; margin-bottom:8px; }
+  .tmem .key { height:40px; font-size:.95rem; }
+  .tbody { display:flex; gap:10px; height:398px; }
+  .tL { flex:2; display:grid; grid-template-columns:1fr 1fr; grid-auto-rows:1fr; gap:8px; }
+  .tR { flex:3; display:grid; grid-template-columns:repeat(6, 1fr); grid-auto-rows:1fr; gap:8px; border-left:2px solid var(--line); padding-left:10px; }
+  .tL .key, .tR .key { height:auto; }
+  .key.frac { font-size:1rem; padding:0 2px; }
+  .tops { display:grid; grid-template-columns:repeat(5, 1fr); gap:8px; margin-top:8px; }
+  .tops .key { height:56px; }
   .chips { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:0 0 12px; font-size:.82rem; color:var(--mut); }
   .chips button { height:32px; padding:0 12px; background:var(--field); color:var(--fg); border:1px solid var(--line); font-weight:500; font-size:.85rem; }
   .chips button.on { background:var(--acc); color:var(--on); border-color:var(--acc); }
@@ -77,9 +88,11 @@ body = '''<body>
 
   <section id="v-tape" class="hidden">
     <div class="chips" id="tape-prec">Round to <button type="button" data-p="8">1/8″</button><button type="button" data-p="16">1/16″</button><button type="button" data-p="32">1/32″</button></div>
-    <div class="disp"><div class="cexpr" id="tape-expr"></div><div class="cres" id="tape-res"></div><div class="csub" id="tape-sub"></div></div>
-    <div class="pad" id="tape-pad"></div>
-    <div class="hint">Type <b>5 ft′ 7 space 3⁄8 in″</b> for 5′ 7-3/8″. A plain number next to a length counts as inches. Divide by a plain number to split into equal parts. Length × length gives square feet.</div>
+    <div class="disp"><div class="cmem" id="tape-memi"></div><div class="cexpr" id="tape-expr"></div><div class="cres" id="tape-res"></div><div class="csub" id="tape-sub"></div></div>
+    <div class="tmem" id="tape-mem"></div>
+    <div class="tbody"><div class="tL" id="tape-L"></div><div class="tR" id="tape-R"></div></div>
+    <div class="tops" id="tape-ops"></div>
+    <div class="hint">Tap <b>5</b>, <b>ft ′</b>, <b>7</b>, <b>3/8</b> for 5′ 7-3/8″. A plain number next to a length counts as inches. Divide by a plain number to split into equal parts. Length × length gives square feet. M+ and M− keep a running total, even after you close the app.</div>
   </section>
 
   <section id="v-time" class="hidden">
