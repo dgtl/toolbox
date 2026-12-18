@@ -44,17 +44,36 @@ css_new = r'''
   .cmem { position:absolute; left:14px; top:12px; font-size:.78rem; font-weight:600; color:var(--acc); }
   .tmem { display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; margin-bottom:8px; }
   .tmem .key { height:40px; font-size:.95rem; }
-  .tbody { display:flex; gap:10px; height:470px; }
-  .tL { flex:2; display:grid; grid-template-columns:1fr 1fr; grid-auto-rows:1fr; gap:7px; }
+  #v-tape .chips { margin-bottom:8px; flex-wrap:nowrap; gap:5px; }
+  #v-tape .chips button { height:28px; padding:0 8px; font-size:.8rem; }
+  .tgl { margin-left:auto; display:flex; align-items:center; gap:6px; font-size:.8rem; color:var(--fg); cursor:pointer; white-space:nowrap; }
+  .sw2 { position:relative; width:40px; height:24px !important; padding:0 !important; border-radius:12px; background:var(--field); border:1px solid var(--line); }
+  .sw2 i { position:absolute; top:3px; left:3px; width:16px; height:16px; border-radius:50%; background:var(--mut); transition:left .2s, background .2s; }
+  .sw2[aria-checked="true"] { border-color:var(--acc); }
+  .sw2[aria-checked="true"] i { left:19px; background:var(--acc); }
+  #v-tape .disp { padding:8px 12px; min-height:0; margin-bottom:8px; }
+  #v-tape .cexpr { font-size:.85rem; min-height:1.25em; }
+  #v-tape .cres { font-size:clamp(1.3rem, 6.5vw, 1.75rem); margin-top:0; }
+  #v-tape .cmem { top:8px; left:12px; font-size:.72rem; }
+  .tinfo { height:64px; margin-top:2px; }
+  #v-tape .csub { font-size:.72rem; line-height:1.38; margin-top:0; }
+  .ruler svg { display:block; width:100%; height:64px; }
+  .rmark { transition:transform .25s ease; }
+  .tmem { gap:6px !important; margin-bottom:6px !important; }
+  .tmem .key { height:34px !important; font-size:.85rem !important; }
+  #v-tape .key { font-size:1.1rem; }
+  .tbody { display:flex; gap:8px; height:336px; }
+  .tL { flex:2; display:grid; grid-template-columns:1fr 1fr; grid-auto-rows:1fr; gap:6px; }
   .tR { flex:3; display:flex; flex-direction:column; border-left:2px solid var(--line); padding-left:10px; }
-  .tpad { flex:1; display:grid; grid-template-columns:repeat(3, 1fr); grid-auto-rows:1fr; gap:7px; }
-  .tcap { font-size:.72rem; color:var(--mut); margin:0 0 4px 2px; }
-  .tdiv { border-top:2px solid var(--line); padding-top:6px; margin-top:8px; }
+  .tpad { flex:1; display:grid; grid-template-columns:repeat(3, 1fr); grid-auto-rows:1fr; gap:6px; }
+  .tcap { font-size:.66rem; color:var(--mut); margin:0 0 2px 2px; line-height:1.2; }
+  .tdiv { border-top:2px solid var(--line); padding-top:4px; margin-top:6px; }
   .tL .key, .tpad .key { height:auto; }
   .key.fr { color:var(--acc); }
   .key.frac { font-size:1rem; padding:0 2px; }
   .tops { display:grid; grid-template-columns:repeat(5, 1fr); gap:8px; margin-top:8px; }
-  .tops .key { height:56px; }
+  .tops .key { height:46px; }
+  .tops { gap:6px !important; margin-top:6px !important; }
   .chips { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:0 0 12px; font-size:.82rem; color:var(--mut); }
   .chips button { height:32px; padding:0 12px; background:var(--field); color:var(--fg); border:1px solid var(--line); font-weight:500; font-size:.85rem; }
   .chips button.on { background:var(--acc); color:var(--on); border-color:var(--acc); }
@@ -91,8 +110,8 @@ body = '''<body>
   </section>
 
   <section id="v-tape" class="hidden">
-    <div class="chips" id="tape-prec">Round to <button type="button" data-p="8">1/8″</button><button type="button" data-p="16">1/16″</button><button type="button" data-p="32">1/32″</button></div>
-    <div class="disp"><div class="cmem" id="tape-memi"></div><div class="cexpr" id="tape-expr"></div><div class="cres" id="tape-res"></div><div class="csub" id="tape-sub"></div></div>
+    <div class="chips" id="tape-prec">Round to <button type="button" data-p="8">1/8″</button><button type="button" data-p="16">1/16″</button><button type="button" data-p="32">1/32″</button><label class="tgl" for="tape-vw">Tape <button type="button" role="switch" class="sw2" id="tape-vw" aria-checked="false" aria-label="Show tape"><i></i></button></label></div>
+    <div class="disp"><div class="cmem" id="tape-memi"></div><div class="cexpr" id="tape-expr"></div><div class="cres" id="tape-res"></div><div class="tinfo"><div class="csub" id="tape-sub"></div><div class="ruler hidden" id="tape-ruler"></div></div></div>
     <div class="tmem" id="tape-mem"></div>
     <div class="tbody"><div class="tL" id="tape-L"></div><div class="tR"><div class="tcap">Fraction top ▲</div><div class="tpad" id="tape-N"></div><div class="tcap tdiv">Fraction bottom ▼</div><div class="tpad" id="tape-D"></div></div></div>
     <div class="tops" id="tape-ops"></div>

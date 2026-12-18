@@ -6,7 +6,7 @@
   var VIEWS = {
     home:      ["Dear Family Toolbox", "Handy tools, right on your phone."],
     passwords: ["Password Generator", "Generated in your browser. Nothing is sent or saved."],
-    tape:      ["Tape Measure", "Add, subtract, multiply and divide feet, inches and fractions."],
+    tape:      ["Tape Measure", "Feet, inches and fractions."],
     time:      ["Time Math", "Hours and minutes, the way a timecard works."],
     date:      ["Date Math", "Days between dates, and deadlines."]
   };
@@ -51,6 +51,7 @@
     function show(final) {
       exprEl.textContent = expr ? pretty(expr) : "\u00a0";
       subEl.innerHTML = "";
+      if (o.onShow) o.onShow(expr);
       if (!expr.trim()) { resEl.textContent = o.empty; resEl.className = "cres dim"; return; }
       var r;
       try { r = o.evaluate(expr); } catch (e) { r = { error: e.message || "Check the entry" }; }
@@ -215,6 +216,43 @@
     var n = Math.round(Math.abs(inches) * p), fi = fracIn(n, p);
     return (inches < 0 ? "−" : "") + (fi.w || !fi.f ? fi.w : "") + (fi.f ? (fi.w ? "-" : "") + fi.f : "") + "″";
   }
+  // Live 1-inch tape: 16 ticks, red locator at the fraction of the number being typed.
+  var SV = "http://www.w3.org/2000/svg", rul = $("tape-ruler"), rulMark, rulLbl, rulL, rulR;
+  function el(n, at, par) { var e = document.createElementNS(SV, n); for (var k in at) e.setAttribute(k, at[k]); if (par) par.appendChild(e); return e; }
+  (function buildRuler() {
+    var svg = el("svg", { viewBox: "0 0 320 66", "aria-hidden": "true" }, rul);
+    el("rect", { x: 10, y: 4, width: 300, height: 38, rx: 3, fill: "#f6c90e" }, svg);
+    for (var i = 0; i <= 16; i++) {
+      var x = 10 + i * 300 / 16, h = i % 16 === 0 ? 38 : i % 8 === 0 ? 26 : i % 4 === 0 ? 20 : i % 2 === 0 ? 14 : 9;
+      el("line", { x1: x, y1: 4, x2: x, y2: 4 + h, stroke: "#111", "stroke-width": i % 16 === 0 ? 2.4 : i % 4 === 0 ? 1.8 : 1.3 }, svg);
+    }
+    rulL = el("text", { x: 15, y: 38, "font-size": 11, "font-weight": 700, fill: "#111" }, svg);
+    rulR = el("text", { x: 305, y: 38, "font-size": 11, "font-weight": 700, fill: "#111", "text-anchor": "end" }, svg);
+    rulMark = el("g", { class: "rmark" }, svg);
+    el("line", { x1: 0, y1: 0, x2: 0, y2: 48, stroke: "#e11d2e", "stroke-width": 2.5 }, rulMark);
+    el("path", { d: "M0 45 l-6 9 h12 z", fill: "#e11d2e" }, rulMark);
+    rulLbl = el("text", { x: 10, y: 65, "font-size": 11, "font-weight": 700, fill: "#e11d2e", "text-anchor": "middle" }, svg);
+  })();
+  var rulV = 0;
+  function rulerAt(e) {
+    var term = String(e || "").split(/\s[+−×÷→]\s/).pop().trim().replace(/^[−-]\s*/, "");
+    if (!term) rulV = 0;
+    else { try { rulV = Math.abs(tapeTerm(term).v); } catch (x) { /* half-typed: keep the last spot */ } }
+    var p = Math.max(prec, 16), n = Math.round(rulV * p), whole = Math.floor(n / p), part = n % p;
+    var x = 10 + (part / p) * 300, fi = fracIn(part, p);
+    rulMark.style.transform = "translateX(" + x + "px)";
+    rulLbl.setAttribute("x", Math.min(296, Math.max(24, x)));
+    rulLbl.textContent = (fi.f || "0") + "″";
+    rulL.textContent = whole; rulR.textContent = whole + 1;
+  }
+  var tapeView = store("tb-tapeview") === "1";
+  function showView() {
+    $("tape-vw").setAttribute("aria-checked", tapeView ? "true" : "false");
+    $("tape-sub").classList.toggle("hidden", tapeView);
+    rul.classList.toggle("hidden", !tapeView);
+  }
+  $("tape-vw").addEventListener("click", function () { tapeView = !tapeView; store("tb-tapeview", tapeView ? "1" : "0"); showView(); });
+  showView();
   var tape = makeCalc({
     id: "tape", empty: "0″",
     pads: [
@@ -239,6 +277,7 @@
       ]],
       ["tape-ops", [[["+", "+", "op"], ["−", "−", "op"], ["×", "×", "op"], ["÷", "÷", "op"], ["=", "=", "eq"]]]]
     ],
+    onShow: function (e) { rulerAt(e); },
     recall: function (m) { return m.d === 1 ? fmtFtIn(m.v, prec).c : String(+m.v.toFixed(6)); },
     recallLabel: function (m) { return m.d === 1 ? fmtFtIn(m.v, prec).s : nice(m.v, 4); },
     evaluate: function (s) {
@@ -259,9 +298,9 @@
     }
   });
   function markPrec() {
-    Array.prototype.forEach.call(document.querySelectorAll("#tape-prec button"), function (b) { b.classList.toggle("on", +b.getAttribute("data-p") === prec); });
+    Array.prototype.forEach.call(document.querySelectorAll("#tape-prec button[data-p]"), function (b) { b.classList.toggle("on", +b.getAttribute("data-p") === prec); });
   }
-  Array.prototype.forEach.call(document.querySelectorAll("#tape-prec button"), function (b) {
+  Array.prototype.forEach.call(document.querySelectorAll("#tape-prec button[data-p]"), function (b) {
     b.addEventListener("click", function () { prec = +b.getAttribute("data-p"); store("tb-prec", prec); markPrec(); tape.refresh(); });
   });
   markPrec();
