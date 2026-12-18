@@ -44,10 +44,11 @@ css_new = r'''
   .cmem { position:absolute; left:14px; top:12px; font-size:.78rem; font-weight:600; color:var(--acc); }
   .tmem { display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; margin-bottom:8px; }
   .tmem .key { height:40px; font-size:.95rem; }
-  .tbody { display:flex; gap:10px; height:398px; }
-  .tL { flex:2; display:grid; grid-template-columns:1fr 1fr; grid-auto-rows:1fr; gap:8px; }
-  .tR { flex:3; display:grid; grid-template-columns:repeat(6, 1fr); grid-auto-rows:1fr; gap:8px; border-left:2px solid var(--line); padding-left:10px; }
-  .tL .key, .tR .key { height:auto; }
+  .tbody { display:flex; flex-direction:column; gap:10px; }
+  .tL { display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; }
+  .tR { display:grid; grid-template-columns:repeat(5, 1fr); gap:8px; border-top:2px solid var(--line); padding-top:10px; }
+  .tL .key { height:52px; }
+  .tR .key { height:48px; }
   .key.frac { font-size:1rem; padding:0 2px; }
   .tops { display:grid; grid-template-columns:repeat(5, 1fr); gap:8px; margin-top:8px; }
   .tops .key { height:56px; }
@@ -92,7 +93,7 @@ body = '''<body>
     <div class="tmem" id="tape-mem"></div>
     <div class="tbody"><div class="tL" id="tape-L"></div><div class="tR" id="tape-R"></div></div>
     <div class="tops" id="tape-ops"></div>
-    <div class="hint">Tap <b>5</b>, <b>ft ′</b>, <b>7</b>, <b>3/8</b> for 5′ 7-3/8″. A plain number next to a length counts as inches. Divide by a plain number to split into equal parts. Length × length gives square feet. M+ and M− keep a running total, even after you close the app.</div>
+    <div class="hint">Tap <b>5</b>, <b>ft ′</b>, <b>7</b>, then <b>3/8</b> from the fraction keys, for 5′ 7-3/8″. A plain number next to a length counts as inches. Divide by a plain number to split into equal parts. Length × length gives square feet. M+ and M− keep a running total, even after you close the app.</div>
   </section>
 
   <section id="v-time" class="hidden">
