@@ -44,11 +44,14 @@ css_new = r'''
   .cmem { position:absolute; left:14px; top:12px; font-size:.78rem; font-weight:600; color:var(--acc); }
   .tmem { display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; margin-bottom:8px; }
   .tmem .key { height:40px; font-size:.95rem; }
-  .tbody { display:flex; flex-direction:column; gap:10px; }
-  .tL { display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; }
-  .tR { display:grid; grid-template-columns:repeat(5, 1fr); gap:8px; border-top:2px solid var(--line); padding-top:10px; }
-  .tL .key { height:52px; }
-  .tR .key { height:48px; }
+  .tbody { display:flex; gap:10px; height:470px; }
+  .tL { flex:2; display:grid; grid-template-columns:1fr 1fr; grid-auto-rows:1fr; gap:7px; }
+  .tR { flex:3; display:flex; flex-direction:column; border-left:2px solid var(--line); padding-left:10px; }
+  .tpad { flex:1; display:grid; grid-template-columns:repeat(3, 1fr); grid-auto-rows:1fr; gap:7px; }
+  .tcap { font-size:.72rem; color:var(--mut); margin:0 0 4px 2px; }
+  .tdiv { border-top:2px solid var(--line); padding-top:6px; margin-top:8px; }
+  .tL .key, .tpad .key { height:auto; }
+  .key.fr { color:var(--acc); }
   .key.frac { font-size:1rem; padding:0 2px; }
   .tops { display:grid; grid-template-columns:repeat(5, 1fr); gap:8px; margin-top:8px; }
   .tops .key { height:56px; }
@@ -91,9 +94,9 @@ body = '''<body>
     <div class="chips" id="tape-prec">Round to <button type="button" data-p="8">1/8″</button><button type="button" data-p="16">1/16″</button><button type="button" data-p="32">1/32″</button></div>
     <div class="disp"><div class="cmem" id="tape-memi"></div><div class="cexpr" id="tape-expr"></div><div class="cres" id="tape-res"></div><div class="csub" id="tape-sub"></div></div>
     <div class="tmem" id="tape-mem"></div>
-    <div class="tbody"><div class="tL" id="tape-L"></div><div class="tR" id="tape-R"></div></div>
+    <div class="tbody"><div class="tL" id="tape-L"></div><div class="tR"><div class="tcap">Fraction top ▲</div><div class="tpad" id="tape-N"></div><div class="tcap tdiv">Fraction bottom ▼</div><div class="tpad" id="tape-D"></div></div></div>
     <div class="tops" id="tape-ops"></div>
-    <div class="hint">Tap <b>5</b>, <b>ft ′</b>, <b>7</b>, then <b>3/8</b> from the fraction keys, for 5′ 7-3/8″. A plain number next to a length counts as inches. Divide by a plain number to split into equal parts. Length × length gives square feet. M+ and M− keep a running total, even after you close the app.</div>
+    <div class="hint">Tap <b>5</b>, <b>ft ′</b>, <b>7</b> on the left, then <b>3</b> on the top pad and <b>8</b> on the bottom pad for 5′ 7-3/8″. A plain number next to a length counts as inches. Divide by a plain number to split into equal parts. Length × length gives square feet. M+ and M− keep a running total, even after you close the app.</div>
   </section>
 
   <section id="v-time" class="hidden">

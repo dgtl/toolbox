@@ -31,13 +31,18 @@
   // ---------- Shared calculator (custom keypad, no phone keyboard) ----------
   var OPS = "+−×÷→";
   function makeCalc(o) {
-    var expr = "", done = false;
+    var expr = "", done = false, fpos = 0; // fpos: 0 no fraction, 1 typing top number, 2 typing bottom number
     var exprEl = $(o.id + "-expr"), resEl = $(o.id + "-res"), subEl = $(o.id + "-sub"), memEl = $(o.id + "-memi");
     var mem = null;
     try { mem = JSON.parse(store("tb-mem-" + o.id) || "null"); } catch (e) { mem = null; }
     function pretty(s) { return s.replace(/'/g, "′").replace(/"/g, "″").replace(/-/g, "−"); }
     function lastOp() { var i = -1; for (var c = 0; c < OPS.length; c++) i = Math.max(i, expr.lastIndexOf(" " + OPS[c] + " ")); return i; }
     function cutLastTerm() { var i = lastOp(); expr = i < 0 ? "" : expr.slice(0, i + 3); }
+    function syncFrac() { // work out fraction state from the text after a backspace
+      var i = lastOp(), term = i < 0 ? expr : expr.slice(i + 3);
+      if (/\/$/.test(term)) { expr = expr.slice(0, -1); fpos = 1; return; }
+      fpos = /\d\/\d+$/.test(term) ? 2 : /[\d.']\s\d+$/.test(term) ? 1 : 0;
+    }
     function showMem() {
       if (!memEl) return;
       memEl.textContent = mem ? "M " + o.recallLabel(mem) : "";
@@ -81,26 +86,40 @@
         term = term.charAt(0) === "-" ? term.slice(1) : "-" + term;
         expr = head + term; show(); return;
       }
+      if (k.indexOf("N:") === 0) { // fraction top number
+        if (done) { expr = ""; done = false; fpos = 0; }
+        if (fpos === 2) return;
+        if (fpos === 0) { if (/[\d.']$/.test(expr)) expr += " "; fpos = 1; }
+        expr += k.slice(2); show(); return;
+      }
+      if (k.indexOf("D:") === 0) { // fraction bottom number
+        if (done || fpos === 0) return;
+        if (fpos === 1) { expr += "/"; fpos = 2; }
+        expr += k.slice(2); show(); return;
+      }
       if (k.indexOf("F:") === 0) {
         if (done) { expr = ""; done = false; }
         if (/[\d.']$/.test(expr)) expr += " ";
         expr += k.slice(2); show(); return;
       }
-      if (k === "C") { expr = ""; done = false; resEl.dataset.last = ""; show(); return; }
-      if (k === "⌫") { expr = done ? "" : expr.replace(/\s*[+−×÷→]\s*$|.$/, ""); done = false; show(); return; }
+      if (k === "C") { expr = ""; done = false; fpos = 0; resEl.dataset.last = ""; show(); return; }
+      if (k === "⌫") { expr = done ? "" : expr.replace(/\s*[+−×÷→]\s*$|.$/, ""); done = false; syncFrac(); show(); return; }
       if (k === "=") {
         var r = show(true);
+        fpos = 0;
         if (r && r.carry !== undefined) { expr = r.carry; done = true; exprEl.textContent = pretty(expr) + " ="; }
         return;
       }
       if (OPS.indexOf(k) >= 0) {
-        done = false;
+        done = false; fpos = 0;
         if (!expr.trim() && k !== "−") return;
         expr = expr.replace(/\s*[+−×÷→]\s*$/, "").replace(/\s+$/, "");
         expr += " " + k + " ";
         show(); return;
       }
-      if (done) { expr = ""; done = false; }
+      if (done) { expr = ""; done = false; fpos = 0; }
+      if (fpos && /^[\d.]$/.test(k)) return; // whole-number keys can't go after a fraction
+      if (k === "'" || k === '"') fpos = 0;
       if (k === " ") { if (/\S$/.test(expr)) expr += " "; show(); return; }
       expr += k; show();
     }
@@ -109,7 +128,7 @@
       pd[1].forEach(function (row) { row.forEach(function (k) {
         var b = document.createElement("button"); b.type = "button";
         var key = k[0], label = k[1] || k[0], cls = k[2] || "";
-        b.className = "key " + cls; b.textContent = label;
+        b.className = "key " + cls; b.textContent = label; b.setAttribute("data-k", key);
         if (k[3]) b.style.gridColumn = "span " + k[3];
         b.addEventListener("click", function () { press(key); if (navigator.vibrate) navigator.vibrate(5); });
         pad.appendChild(b);
@@ -201,15 +220,22 @@
     pads: [
       ["tape-mem", [[["MC", "MC", "fn"], ["M+", "M+", "fn"], ["M−", "M−", "fn"], ["MR", "MR", "fn"]]]],
       ["tape-L", [
-        [["1"], ["2"], ["3"], ["C", "C", "fn"]],
-        [["4"], ["5"], ["6"], ["±", "±", "fn"]],
-        [["7"], ["8"], ["9"], ["⌫", "⌫", "fn"]],
-        [["."], ["0"], ["'", "ft ′", "unit"], ['"', "in ″", "unit"]]
+        [["C", "C", "fn"], ["±", "±", "fn"]],
+        [["1"], ["2"]], [["3"], ["4"]], [["5"], ["6"]], [["7"], ["8"]], [["9"], ["0"]],
+        [["."], ["⌫", "⌫", "fn"]],
+        [["'", "ft ′", "unit"], ['"', "in ″", "unit"]]
       ]],
-      ["tape-R", [
-        [["F:1/16", "1/16", "frac"], ["F:1/8", "1/8", "frac"], ["F:3/16", "3/16", "frac"], ["F:1/4", "1/4", "frac"], ["F:5/16", "5/16", "frac"]],
-        [["F:3/8", "3/8", "frac"], ["F:7/16", "7/16", "frac"], ["F:1/2", "1/2", "frac"], ["F:9/16", "9/16", "frac"], ["F:5/8", "5/8", "frac"]],
-        [["F:11/16", "11/16", "frac"], ["F:3/4", "3/4", "frac"], ["F:13/16", "13/16", "frac"], ["F:7/8", "7/8", "frac"], ["F:15/16", "15/16", "frac"]]
+      ["tape-N", [
+        [["N:1", "1", "fr"], ["N:2", "2", "fr"], ["N:3", "3", "fr"]],
+        [["N:4", "4", "fr"], ["N:5", "5", "fr"], ["N:6", "6", "fr"]],
+        [["N:7", "7", "fr"], ["N:8", "8", "fr"], ["N:9", "9", "fr"]],
+        [["N:0", "0", "fr"], ["⌫", "⌫", "fn", 2]]
+      ]],
+      ["tape-D", [
+        [["D:1", "1", "fr"], ["D:2", "2", "fr"], ["D:3", "3", "fr"]],
+        [["D:4", "4", "fr"], ["D:5", "5", "fr"], ["D:6", "6", "fr"]],
+        [["D:7", "7", "fr"], ["D:8", "8", "fr"], ["D:9", "9", "fr"]],
+        [["D:0", "0", "fr"], ["⌫", "⌫", "fn", 2]]
       ]],
       ["tape-ops", [[["+", "+", "op"], ["−", "−", "op"], ["×", "×", "op"], ["÷", "÷", "op"], ["=", "=", "eq"]]]]
     ],
