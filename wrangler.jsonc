@@ -1,0 +1,10 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "toolbox",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "routes": [
+    { "pattern": "tools.southbayca.org", "custom_domain": true },
+    { "pattern": "pg.southbayca.org", "custom_domain": true }
+  ]
+}

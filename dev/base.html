@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Dear Family Password Generator</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" id="tc" content="#0f172a">
+<script nonce="__NONCE__">try{var t=localStorage.getItem("pg-theme");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Passwords">
+<style nonce="__NONCE__">
+  :root, [data-theme="midnight"] { --bg:#0f172a; --card:#1e293b; --fg:#e2e8f0; --mut:#94a3b8; --acc:#38bdf8; --on:#0b1220; --field:#0b1220; --line:#334155; --chase:#ffffff; --shadow:rgba(0,0,0,.35); }
+  [data-theme="daylight"] { --bg:#e8edf4; --card:#ffffff; --fg:#0f172a; --mut:#64748b; --acc:#2563eb; --on:#ffffff; --field:#f1f5f9; --line:#dbe2ea; --chase:#2563eb; --shadow:rgba(15,23,42,.12); }
+  [data-theme="forest"] { --bg:#0c1f17; --card:#14302a; --fg:#e3f1ea; --mut:#8fb3a3; --acc:#34d399; --on:#06261b; --field:#0a1a14; --line:#2a5246; --chase:#ffffff; --shadow:rgba(0,0,0,.35); }
+  [data-theme="sunset"] { --bg:#2a1220; --card:#3d1a2c; --fg:#fde8ef; --mut:#d59ab3; --acc:#fb923c; --on:#2a1206; --field:#22101b; --line:#5a2940; --chase:#ffffff; --shadow:rgba(0,0,0,.35); }
+  [data-theme="lavender"] { --bg:#1c1830; --card:#2a2445; --fg:#ece9fb; --mut:#a8a1d1; --acc:#a78bfa; --on:#1a1236; --field:#16132a; --line:#433b6c; --chase:#ffffff; --shadow:rgba(0,0,0,.35); }
+  [data-theme="crimson"] { --bg:#f2f2f2; --card:#ffffff; --fg:#000000; --mut:#555555; --acc:#d90f20; --on:#ffffff; --field:#ffffff; --line:#cfcfcf; --chase:#d90f20; --shadow:rgba(0,0,0,.12); }
+  :root { --ok:#22c55e; --warn:#f59e0b; --bad:#ef4444; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--fg);
+         min-height:100vh; display:flex; flex-direction:column; align-items:center; transition:background .3s; padding:calc(32px + env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom)); }
+  .card { background:var(--card); border-radius:14px; padding:24px; width:100%; max-width:560px; box-shadow:0 10px 30px var(--shadow); transition:background .3s; }
+  h1 { margin:0 0 4px; font-size:clamp(1.1rem, 5vw, 1.4rem); line-height:1.25; }
+  h1 .nb { display:inline-block; white-space:nowrap; }
+  .sub { color:var(--mut); font-size:.85rem; margin-bottom:20px; }
+  .out { display:flex; gap:8px; margin-bottom:8px; }
+  .pw { flex:1; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:clamp(.85rem, 3.6vw, 1.05rem); background:var(--field); color:var(--fg);
+        border:1px solid var(--line); border-radius:8px; padding:12px 10px; display:flex; align-items:center; word-break:break-all; min-height:48px; user-select:all; }
+  button { background:var(--acc); color:var(--on); border:0; border-radius:8px; padding:0 14px; font-weight:600; cursor:pointer; font-size:.9rem; }
+  button.sec { background:var(--field); color:var(--fg); border:1px solid var(--line); }
+  button:active { transform:translateY(1px); }
+  .meter { height:6px; background:var(--line); border-radius:3px; overflow:hidden; margin:12px 0 4px; }
+  .meter > div { height:100%; width:0; transition:width .2s, background .2s; }
+  .ent { color:var(--mut); font-size:.8rem; margin-bottom:18px; }
+  .row { display:flex; align-items:center; justify-content:space-between; padding:8px 0; border-top:1px solid var(--line); }
+  .row label { cursor:pointer; }
+  input[type=range] { width:60%; accent-color:var(--acc); }
+  .lenctl { display:flex; align-items:center; gap:8px; width:66%; }
+  .lenctl input[type=range] { flex:1; width:auto; min-width:0; }
+  .step { flex:none; width:36px; height:36px; padding:0; font-size:1.3rem; line-height:1; background:var(--field); color:var(--fg);
+          border:1px solid var(--line); touch-action:manipulation; -webkit-user-select:none; user-select:none; }
+  .cntctl { display:flex; align-items:center; gap:10px; }
+  .cntctl b { min-width:1.2em; text-align:center; font-size:1.05rem; }
+  input[type=checkbox] { width:18px; height:18px; accent-color:var(--acc); }
+  input[type=number] { width:64px; background:var(--field); color:var(--fg); border:1px solid var(--line); border-radius:6px; padding:4px 6px; }
+  .gen { width:100%; height:44px; margin-top:16px; font-size:1rem; }
+  .list { margin-top:16px; display:flex; flex-direction:column; gap:8px; }
+  .toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:var(--ok); color:#0b1220; padding:8px 16px;
+           border-radius:8px; font-weight:600; opacity:0; transition:opacity .2s; pointer-events:none; }
+  .toast.show { opacity:1; }
+  .err { color:var(--bad); font-size:.85rem; margin-top:8px; min-height:1em; }
+  .themes { width:100%; max-width:560px; padding:22px 8px 8px; opacity:0; transition:opacity .8s; }
+  .themes.show { opacity:1; transition:opacity .2s; }
+  .trow { display:flex; justify-content:space-between; max-width:400px; margin:0 auto; }
+  .sw { position:relative; width:46px; height:46px; padding:0; background:none; border-radius:50%;
+        -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; touch-action:none; }
+  .sw .dot { position:absolute; inset:5px; border-radius:50%; overflow:hidden; transition:transform .15s; }
+  .sw .q { position:absolute; right:0; bottom:0; width:55%; height:55%; border-top-left-radius:100%; }
+  .sw svg { position:absolute; inset:0; width:46px; height:46px; transform:rotate(-90deg); pointer-events:none; }
+  .sw circle { fill:none; stroke-width:3; stroke-linecap:round; }
+  .sw .sel { stroke:var(--fg); stroke-width:1.5; opacity:0; }
+  .sw.cur .sel { opacity:1; }
+  .sw .ch { stroke:var(--chase); opacity:0; }
+  .sw .trk { opacity:0; }
+  .sw.hold .trk, .sw.flash .trk { opacity:1; }
+  .sw.hold .ch { opacity:1; }
+  .sw.flash .dot { transform:scale(1.18); }
+  .nm { font-size:11px; text-align:center; margin-top:5px; color:var(--mut); }
+  .nm.cur { color:var(--fg); }
+  .thint { font-size:11px; color:var(--mut); text-align:center; margin-top:10px; }
+  .qrm { position:fixed; inset:0; background:rgba(0,0,0,.8); display:none; align-items:center; justify-content:center; z-index:10; padding:20px; }
+  .qrm.show { display:flex; }
+  .qrbox { background:#fff; border-radius:14px; padding:18px; text-align:center; width:100%; max-width:340px; }
+  .qrbox svg { width:100%; height:auto; display:block; }
+  .qrpw { font-family:ui-monospace,Menlo,Consolas,monospace; color:#000; word-break:break-all; margin-top:10px; font-size:1.05rem; }
+  .qrhint { color:#555; font-size:.8rem; margin-top:6px; }
+  .out button { padding:0 12px; }
+  @media (max-width:420px) { .card { padding:18px; } body { padding-left:10px; padding-right:10px; } }
+  .mode { display:flex; align-items:center; gap:12px; margin:0 0 16px; -webkit-user-select:none; user-select:none; }
+  .mode .ml { flex:1; white-space:nowrap; background:none; color:var(--mut); padding:8px 0; font-size:.8rem; font-weight:700;
+              letter-spacing:.06em; opacity:.45; transition:color .25s, opacity .25s, text-shadow .25s; }
+  #mc { text-align:right; } #me { text-align:left; }
+  .mode .ml.on { color:var(--acc); opacity:1; text-shadow:0 0 10px color-mix(in srgb, var(--acc) 50%, transparent); }
+  .mt { flex:none; position:relative; width:96px; height:40px; padding:0; background:var(--field); border:2px solid var(--line);
+        border-radius:20px; touch-action:none; }
+  .mt .mk { position:absolute; top:4px; left:4px; width:28px; height:28px; border-radius:50%; background:var(--acc);
+            transition:left .28s cubic-bezier(.3,1.4,.5,1); }
+  .mt.both .mk { left:32px; }
+  .mt.easy .mk { left:60px; }
+  .hidden { display:none !important; }
+  .sh { display:flex; justify-content:space-between; align-items:baseline; margin:4px 2px 0; font-size:.8rem; }
+  .sh b { font-size:.9rem; }
+  .sh span { font-weight:600; }
+  .sh + .out { margin-top:0; }
+  .list .sh:not(:first-child) { margin-top:14px; }
+  footer { color:var(--mut); font-size:.75rem; margin-top:18px; text-align:center; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Dear Family <span class="nb">Password Generator</span></h1>
+  <div class="sub">Generated in your browser. Nothing is sent or saved.</div>
+
+  <div class="mode" id="mode">
+    <button type="button" class="ml on" id="mc">COMPLEX</button>
+    <button type="button" class="mt" id="mt" role="slider" aria-valuemin="0" aria-valuemax="2" aria-valuenow="0" aria-label="Password type"><span class="mk"></span></button>
+    <button type="button" class="ml" id="me">EZ REMEMBER</button>
+  </div>
+  <div class="list" id="list"></div>
+  <div class="meter"><div id="bar"></div></div>
+  <div class="ent" id="ent"></div>
+
+  <div class="row"><label for="len">Length: <b id="lenv">14</b></label><div class="lenctl"><button type="button" class="step" id="minus" aria-label="Shorter">−</button><input type="range" id="len" min="4" max="128" value="14"><button type="button" class="step" id="plus" aria-label="Longer">+</button></div></div>
+  <div class="row"><label for="up">Uppercase (A–Z)</label><input type="checkbox" id="up" checked></div>
+  <div class="row" id="row-lo"><label for="lo">Lowercase (a–z)</label><input type="checkbox" id="lo" checked></div>
+  <div class="row"><label for="di">Numbers (0–9)</label><input type="checkbox" id="di" checked></div>
+  <div class="row"><label for="sy">Symbols (!@#$…)</label><input type="checkbox" id="sy" checked></div>
+  <div class="row"><label for="amb">Exclude look-alikes (I l 1 O 0 o)</label><input type="checkbox" id="amb" checked></div>
+  <div class="row"><label for="cnt">How many</label><div class="cntctl"><button type="button" class="step" id="cminus" aria-label="Fewer">−</button><b id="cnt" aria-live="polite">1</b><button type="button" class="step" id="cplus" aria-label="More">+</button></div></div>
+
+  <button class="gen" id="gen">Generate</button>
+  <div class="err" id="err"></div>
+  <footer>pg.southbayca.org<br>Word list: EFF, CC BY 3.0</footer>
+</div>
+<div class="themes" id="themes">
+  <div class="trow" id="trow"></div>
+  <div class="thint">Hold a color for 3.5 seconds to switch</div>
+</div>
+<div class="toast" id="toast">Copied</div>
+<div class="qrm" id="qrm" role="dialog" aria-label="Password QR code">
+  <div class="qrbox"><div id="qrsvg"></div><div class="qrpw" id="qrpw"></div>
+  <div class="qrhint">Scan with the other device's camera to copy. Tap anywhere to close.</div></div>
+</div>
+<script nonce="__NONCE__">__QRLIB__</script>
+<script nonce="__NONCE__">var WORDS = "__WORDS__".split(" ");</script>
+
+<script nonce="__NONCE__">
+(function () {
+  var SETS = {
+    up: "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+    lo: "abcdefghijklmnopqrstuvwxyz",
+    di: "0123456789",
+    sy: "!@#$%^&*()-_=+[]{};:,.?/~"
+  };
+  var AMBIG = "Il1O0o";
+  var $ = function (id) { return document.getElementById(id); };
+
+  // Uniform random integer in [0, n) using rejection sampling (no modulo bias).
+  function randInt(n) {
+    var limit = Math.floor(4294967296 / n) * n;
+    var buf = new Uint32Array(1);
+    do { crypto.getRandomValues(buf); } while (buf[0] >= limit);
+    return buf[0] % n;
+  }
+
+  function activeSets() {
+    var out = [];
+    ["up", "lo", "di", "sy"].forEach(function (k) {
+      if ($(k).checked) {
+        var s = SETS[k];
+        if ($("amb").checked) s = s.split("").filter(function (c) { return AMBIG.indexOf(c) < 0; }).join("");
+        out.push(s);
+      }
+    });
+    return out;
+  }
+
+  // Draws uniformly from the full pool, retrying until every selected set is present.
+  function makePassword(len, sets) {
+    var pool = sets.join("");
+    for (;;) {
+      var pw = "";
+      for (var i = 0; i < len; i++) pw += pool[randInt(pool.length)];
+      var ok = sets.every(function (s) {
+        for (var j = 0; j < pw.length; j++) if (s.indexOf(pw[j]) >= 0) return true;
+        return false;
+      });
+      if (ok) return pw;
+    }
+  }
+
+  function copy(text) {
+    navigator.clipboard.writeText(text).then(function () {
+      var t = $("toast"); t.classList.add("show");
+      setTimeout(function () { t.classList.remove("show"); }, 1200);
+    });
+  }
+
+  // Easy-to-remember: random words (EFF list, 3-6 letters), sized to the chosen length.
+  var SEPS = "-._!#*";
+  function easyPassword(len) {
+    var cap = $("up").checked, num = $("di").checked, sym = $("sy").checked, amb = $("amb").checked;
+    var pool = (amb && cap) ? WORDS.filter(function (w) { return w[0] !== "i" && w[0] !== "o"; }) : WORDS;
+    var digits = amb ? "23456789" : "0123456789";
+    var best = null, bestWords = 0;
+    for (var t = 0; t < 400; t++) {
+      var sep = sym ? SEPS[randInt(SEPS.length)] : "";
+      var tail = num ? digits[randInt(digits.length)] + digits[randInt(digits.length)] : "";
+      var target = len - (num ? tail.length + sep.length : 0);
+      var words = [], body = "";
+      do {
+        var w = pool[randInt(pool.length)];
+        if (cap) w = w[0].toUpperCase() + w.slice(1);
+        words.push(w); body = words.join(sep);
+      } while (body.length < target);
+      var pw = num ? body + sep + tail : body;
+      if (!best || Math.abs(pw.length - len) < Math.abs(best.length - len)) { best = pw; bestWords = words.length; }
+      if (pw.length === len) break;
+    }
+    var bits = bestWords * Math.log2(pool.length) + (num ? 2 * Math.log2(digits.length) : 0) + (sym ? Math.log2(SEPS.length) : 0) - 3;
+    return { pw: best, bits: Math.max(0, Math.round(bits)) };
+  }
+
+  function strength(bits) {
+    return bits < 50 ? ["Weak", "var(--bad)"] : bits < 80 ? ["Fair", "var(--warn)"] : bits < 110 ? ["Strong", "var(--ok)"] : ["Very strong", "var(--ok)"];
+  }
+  function header(title, bits) {
+    var h = document.createElement("div"); h.className = "sh";
+    var b = document.createElement("b"); b.textContent = title;
+    var sp = document.createElement("span");
+    if (bits !== null) { var st = strength(bits); sp.textContent = "≈ " + bits + " bits · " + st[0]; sp.style.color = st[1]; }
+    h.appendChild(b); h.appendChild(sp);
+    return h;
+  }
+  function addRow(list, pw) {
+    var row = document.createElement("div"); row.className = "out";
+    var box = document.createElement("div"); box.className = "pw"; box.textContent = pw;
+    var qb = document.createElement("button"); qb.className = "sec"; qb.textContent = "QR";
+    qb.setAttribute("aria-label", "Show QR code");
+    qb.addEventListener("click", function () { showQR(pw); });
+    var btn = document.createElement("button"); btn.textContent = "Copy";
+    btn.addEventListener("click", function () { copy(pw); });
+    row.appendChild(box); row.appendChild(qb); row.appendChild(btn); list.appendChild(row);
+  }
+
+  // ---- Mode: complex | both | easy (3-position switch; each keeps its own length) ----
+  var MODES = ["complex", "both", "easy"];
+  var mode = "complex", lens = { complex: 14, both: 20, easy: 24 };
+  try {
+    var sm = localStorage.getItem("pg-mode"); if (MODES.indexOf(sm) >= 0) mode = sm;
+    MODES.forEach(function (m) { var v = parseInt(localStorage.getItem("pg-len-" + m), 10); if (v >= 4 && v <= 128) lens[m] = v; });
+  } catch (e) {}
+  var CX = { up: "Uppercase (A–Z)", di: "Numbers (0–9)", sy: "Symbols (!@#$…)" };
+  var LABELS = { complex: CX, both: CX, easy: { up: "Capitalize words", di: "Add a number", sy: "Symbol between words" } };
+  function showMode() {
+    var i = MODES.indexOf(mode);
+    $("mt").classList.toggle("both", mode === "both"); $("mt").classList.toggle("easy", mode === "easy");
+    $("mt").setAttribute("aria-valuenow", String(i));
+    $("mt").setAttribute("aria-valuetext", mode === "both" ? "Both" : mode === "easy" ? "EZ remember" : "Complex");
+    $("mc").classList.toggle("on", mode !== "easy"); $("me").classList.toggle("on", mode !== "complex");
+    ["up", "di", "sy"].forEach(function (k) { document.querySelector('label[for="' + k + '"]').textContent = LABELS[mode][k]; });
+    $("row-lo").classList.toggle("hidden", mode === "easy");
+    $("len").value = lens[mode];
+  }
+  function setMode(m) {
+    if (m === mode) return;
+    mode = m;
+    try { localStorage.setItem("pg-mode", m); } catch (e) {}
+    if (navigator.vibrate) navigator.vibrate(15);
+    showMode(); render();
+  }
+  // Tap a spot on the track to jump there, swipe to step, or tap a label.
+  var downX = null, target = null;
+  $("mt").addEventListener("pointerdown", function (e) { downX = e.clientX; target = null; });
+  $("mt").addEventListener("pointerup", function (e) {
+    if (downX === null) return;
+    var d = e.clientX - downX, i = MODES.indexOf(mode);
+    if (d > 15) target = MODES[Math.min(2, i + 1)];
+    else if (d < -15) target = MODES[Math.max(0, i - 1)];
+    else {
+      var rc = $("mt").getBoundingClientRect(), f = (e.clientX - rc.left) / rc.width;
+      target = f < 1 / 3 ? "complex" : f > 2 / 3 ? "easy" : "both";
+    }
+    downX = null;
+  });
+  $("mt").addEventListener("click", function () {
+    setMode(target || MODES[(MODES.indexOf(mode) + 1) % 3]); target = null;
+  });
+  $("mc").addEventListener("click", function () { setMode("complex"); });
+  $("me").addEventListener("click", function () { setMode("easy"); });
+
+  function render() {
+    var len = parseInt($("len").value, 10);
+    $("lenv").textContent = len;
+    lens[mode] = len;
+    try { localStorage.setItem("pg-len-" + mode, len); } catch (e) {}
+    var n = parseInt($("cnt").textContent, 10) || 1;
+    var list = $("list");
+    list.innerHTML = "";
+    $("err").textContent = "";
+    var bits;
+
+    $("bar").parentNode.classList.toggle("hidden", mode === "both");
+    $("ent").classList.toggle("hidden", mode === "both");
+
+    if (mode === "both") {
+      var cs = activeSets();
+      if (!cs.length || cs.length > len) {
+        list.appendChild(header("Complex", null));
+        $("err").textContent = !cs.length ? "Pick at least one character type." : "Length is too short for the selected types.";
+      } else {
+        list.appendChild(header("Complex", Math.round(len * Math.log2(cs.join("").length))));
+        for (var a = 0; a < n; a++) addRow(list, makePassword(len, cs));
+      }
+      var ez = [];
+      for (var b = 0; b < n; b++) ez.push(easyPassword(len));
+      list.appendChild(header("EZ remember", Math.min.apply(null, ez.map(function (e) { return e.bits; }))));
+      ez.forEach(function (e) { addRow(list, e.pw); });
+      return;
+    }
+
+    if (mode === "complex") {
+      var sets = activeSets();
+      if (!sets.length) { $("err").textContent = "Pick at least one character type."; $("ent").textContent = ""; $("bar").style.width = "0"; return; }
+      if (sets.length > len) { $("err").textContent = "Length is too short for the selected types."; $("ent").textContent = ""; $("bar").style.width = "0"; return; }
+      for (var i = 0; i < n; i++) addRow(list, makePassword(len, sets));
+      bits = Math.round(len * Math.log2(sets.join("").length));
+    } else {
+      var easy = [];
+      for (var j = 0; j < n; j++) easy.push(easyPassword(len));
+      easy.forEach(function (e) { addRow(list, e.pw); });
+      bits = Math.min.apply(null, easy.map(function (e) { return e.bits; }));
+    }
+
+    var st = strength(bits);
+    $("bar").style.width = Math.min(100, bits / 1.3) + "%";
+    $("bar").style.background = st[1];
+    $("ent").textContent = "≈ " + bits + " bits of entropy — " + st[0];
+  }
+
+  ["len", "up", "lo", "di", "sy", "amb"].forEach(function (id) { $(id).addEventListener("input", render); });
+  $("gen").addEventListener("click", render);
+  showMode();
+  render();
+
+  // ---- QR code (drawn locally, nothing leaves the device) ----
+  var qrTimer = 0;
+  function showQR(p) {
+    var q = qrcode(0, "M"); q.addData(p); q.make();
+    var n = q.getModuleCount(), m = 4, S = n + 2 * m, d = "";
+    for (var y = 0; y < n; y++) for (var x = 0; x < n; x++)
+      if (q.isDark(y, x)) d += "M" + (x + m) + " " + (y + m) + "h1v1h-1z";
+    var SV = "http://www.w3.org/2000/svg";
+    var svg = document.createElementNS(SV, "svg");
+    svg.setAttribute("viewBox", "0 0 " + S + " " + S); svg.setAttribute("shape-rendering", "crispEdges");
+    var bg = document.createElementNS(SV, "rect");
+    bg.setAttribute("width", S); bg.setAttribute("height", S); bg.setAttribute("fill", "#ffffff");
+    var path = document.createElementNS(SV, "path");
+    path.setAttribute("d", d); path.setAttribute("fill", "#000000");
+    svg.appendChild(bg); svg.appendChild(path);
+    $("qrsvg").textContent = ""; $("qrsvg").appendChild(svg);
+    $("qrpw").textContent = p;
+    $("qrm").classList.add("show");
+    clearTimeout(qrTimer); qrTimer = setTimeout(hideQR, 60000);
+  }
+  function hideQR() {
+    clearTimeout(qrTimer); $("qrm").classList.remove("show");
+    $("qrsvg").textContent = ""; $("qrpw").textContent = "";
+  }
+  $("qrm").addEventListener("click", hideQR);
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") hideQR(); });
+
+  // ---- Length +/- buttons (hold to repeat) ----
+  function bump(d) {
+    var el = $("len"), v = Math.min(128, Math.max(4, parseInt(el.value, 10) + d));
+    if (v !== parseInt(el.value, 10)) { el.value = v; render(); }
+  }
+  [["minus", -1], ["plus", 1]].forEach(function (x) {
+    var btn = $(x[0]), t1 = 0, t2 = 0;
+    function stopRep() { clearTimeout(t1); clearInterval(t2); }
+    btn.addEventListener("pointerdown", function (e) {
+      e.preventDefault(); bump(x[1]);
+      t1 = setTimeout(function () { t2 = setInterval(function () { bump(x[1]); }, 70); }, 400);
+    });
+    ["pointerup", "pointerleave", "pointercancel"].forEach(function (n) { btn.addEventListener(n, stopRep); });
+    btn.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+  });
+
+  // ---- How many +/- (1 to 3) ----
+  [["cminus", -1], ["cplus", 1]].forEach(function (x) {
+    $(x[0]).addEventListener("click", function () {
+      var c = $("cnt"), v = Math.min(3, Math.max(1, parseInt(c.textContent, 10) + x[1]));
+      if (String(v) !== c.textContent) { c.textContent = v; render(); }
+    });
+  });
+
+  // ---- Color themes: hold 3.5 s to select, remembered per device ----
+  var THEMES = [
+    ["midnight", "Midnight", "#1e293b", "#38bdf8", "#334155", "#0f172a"],
+    ["daylight", "Daylight", "#ffffff", "#2563eb", "#dbe2ea", "#e8edf4"],
+    ["forest",   "Forest",   "#14302a", "#34d399", "#2a5246", "#0c1f17"],
+    ["sunset",   "Sunset",   "#3d1a2c", "#fb923c", "#5a2940", "#2a1220"],
+    ["lavender", "Lavender", "#2a2445", "#a78bfa", "#433b6c", "#1c1830"],
+    ["crimson",  "Crimson",  "#ffffff", "#d90f20", "#cfcfcf", "#f2f2f2"]
+  ];
+  var NS = "http://www.w3.org/2000/svg", HOLD = 3500;
+  var cur = document.documentElement.getAttribute("data-theme") || "midnight";
+  var area = $("themes"), hideT = 0, holding = false, parts = {};
+
+  function showArea() { clearTimeout(hideT); area.classList.add("show"); }
+  function hideLater(ms) { clearTimeout(hideT); hideT = setTimeout(function () { if (!holding) area.classList.remove("show"); }, ms); }
+  function circ(cls) {
+    var c = document.createElementNS(NS, "circle");
+    c.setAttribute("cx", "23"); c.setAttribute("cy", "23"); c.setAttribute("r", "21.5");
+    c.setAttribute("class", cls); c.setAttribute("pathLength", "100");
+    return c;
+  }
+  function mark() {
+    THEMES.forEach(function (t) {
+      parts[t[0]].b.classList.toggle("cur", t[0] === cur);
+      parts[t[0]].nm.classList.toggle("cur", t[0] === cur);
+      if (t[0] === cur) $("tc").setAttribute("content", t[5]);
+    });
+  }
+  function setTheme(id) {
+    cur = id;
+    document.documentElement.setAttribute("data-theme", id);
+    try { localStorage.setItem("pg-theme", id); } catch (e) {}
+    mark();
+  }
+
+  THEMES.forEach(function (t) {
+    var wrap = document.createElement("div");
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "sw";
+    b.setAttribute("aria-label", t[1] + " theme, press and hold");
+    var dot = document.createElement("div"); dot.className = "dot";
+    dot.style.background = t[2]; dot.style.boxShadow = "inset 0 0 0 1px " + t[4];
+    var q = document.createElement("div"); q.className = "q"; q.style.background = t[3];
+    dot.appendChild(q);
+    var svg = document.createElementNS(NS, "svg"); svg.setAttribute("viewBox", "0 0 46 46");
+    var sel = circ("sel"), trk = circ("trk"), ch = circ("ch");
+    trk.style.stroke = t[3]; trk.setAttribute("stroke-dasharray", "0 100");
+    ch.setAttribute("stroke-dasharray", "14 86");
+    svg.appendChild(sel); svg.appendChild(trk); svg.appendChild(ch);
+    b.appendChild(dot); b.appendChild(svg);
+    var nm = document.createElement("div"); nm.className = "nm"; nm.textContent = t[1];
+    wrap.appendChild(b); wrap.appendChild(nm); $("trow").appendChild(wrap);
+    parts[t[0]] = { b: b, nm: nm };
+
+    var raf = 0, st = 0;
+    function stop() {
+      cancelAnimationFrame(raf); raf = 0; holding = false;
+      b.classList.remove("hold"); trk.setAttribute("stroke-dasharray", "0 100");
+      hideLater(3000);
+    }
+    function step(now) {
+      var p = Math.min(1, (now - st) / HOLD);
+      ch.setAttribute("stroke-dashoffset", String(-(p * p * 3.2 + p * 1.3) * 100));
+      trk.setAttribute("stroke-dasharray", (p * 100).toFixed(1) + " 100");
+      if (p < 1) { raf = requestAnimationFrame(step); return; }
+      raf = 0; holding = false;
+      b.classList.remove("hold"); b.classList.add("flash");
+      setTheme(t[0]);
+      setTimeout(function () { b.classList.remove("flash"); trk.setAttribute("stroke-dasharray", "0 100"); }, 350);
+      hideLater(3000);
+    }
+    b.addEventListener("pointerdown", function (e) {
+      e.preventDefault(); showArea();
+      if (t[0] === cur) return;
+      holding = true; st = performance.now(); b.classList.add("hold");
+      raf = requestAnimationFrame(step);
+    });
+    ["pointerup", "pointerleave", "pointercancel"].forEach(function (n) {
+      b.addEventListener(n, function () { if (raf) stop(); });
+    });
+    b.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+  });
+
+  area.addEventListener("pointerdown", showArea);
+  area.addEventListener("pointerup", function () { if (!holding) hideLater(3000); });
+  area.addEventListener("pointerenter", function (e) { if (e.pointerType === "mouse") showArea(); });
+  area.addEventListener("pointerleave", function (e) { if (e.pointerType === "mouse" && !holding) hideLater(1000); });
+  mark();
+  showArea(); hideLater(2000);
+
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("/sw.js").catch(function () {});
+  }
+})();
+</script>
+</body>
+</html>

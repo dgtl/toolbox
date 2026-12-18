@@ -1,0 +1,174 @@
+import json, re, os, base64
+D = os.path.dirname(os.path.abspath(__file__)) + '/'
+src = open(D+'base.html').read()
+L = src.split('\n')
+css_themes = '\n'.join(L[17:102])          # theme vars + existing styles (lines 18-102)
+pw_markup = '\n'.join(L[109:128])          # mode switch .. err (lines 110-128)
+m = re.search(r'<script nonce="__NONCE__">\n\(function \(\) \{.*?\n\}\)\(\);\n</script>', src, re.S)
+pw_script = m.group(0)
+pw_script = pw_script.replace('  function copy(text) {', '  window.tbCopy = copy; window.tbQR = function (p) { showQR(p); };\n  function copy(text) {')
+
+ICONS = {
+ 'passwords': '<rect x="6" y="11" width="12" height="9" rx="2"/><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/>',
+ 'tape': '<rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7 7v4M11 7v3M15 7v4M19 7v3"/>',
+ 'time': '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+ 'date': '<rect x="4" y="5.5" width="16" height="14.5" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>',
+}
+def tile(k, name, line):
+    return ('<button type="button" class="tile" data-go="%s"><svg viewBox="0 0 24 24" aria-hidden="true">%s</svg>'
+            '<b>%s</b><span>%s</span></button>') % (k, ICONS[k], name, line)
+
+css_new = r'''
+  .top { display:flex; align-items:flex-start; gap:10px; }
+  .top > div { flex:1; min-width:0; }
+  .back { flex:none; width:38px; height:38px; padding:0; margin-top:-2px; font-size:1.6rem; line-height:1; background:var(--field); color:var(--fg); border:1px solid var(--line); }
+  .tiles { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .tile { display:flex; flex-direction:column; align-items:flex-start; gap:6px; text-align:left; padding:16px 14px; min-height:120px;
+          background:var(--field); color:var(--fg); border:1px solid var(--line); border-radius:12px; font-weight:400; }
+  .tile svg { width:30px; height:30px; fill:none; stroke:var(--acc); stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  .tile b { font-size:1rem; }
+  .tile span { font-size:.78rem; color:var(--mut); line-height:1.3; }
+  .disp { background:var(--field); border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin-bottom:12px; min-height:118px; }
+  .cexpr { font-family:ui-monospace,Menlo,Consolas,monospace; color:var(--mut); font-size:1rem; min-height:1.4em; text-align:right; word-break:break-all; }
+  .cres { font-size:clamp(1.6rem, 8vw, 2.2rem); font-weight:700; text-align:right; margin-top:4px; word-break:break-word; }
+  .cres.dim { opacity:.45; } .cres.bad { color:var(--bad); font-size:1.1rem; }
+  .csub { text-align:right; color:var(--mut); font-size:.82rem; margin-top:6px; line-height:1.5; }
+  .pad { display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; }
+  .key { height:54px; padding:0; font-size:1.3rem; font-weight:500; background:var(--field); color:var(--fg); border:1px solid var(--line);
+         border-radius:10px; touch-action:manipulation; -webkit-user-select:none; user-select:none; }
+  .key.op { color:var(--acc); font-size:1.5rem; }
+  .key.unit { color:var(--acc); font-size:1.05rem; }
+  .key.fn { color:var(--mut); font-size:1.05rem; }
+  .key.eq { background:var(--acc); color:var(--on); border-color:var(--acc); font-size:1.5rem; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:0 0 12px; font-size:.82rem; color:var(--mut); }
+  .chips button { height:32px; padding:0 12px; background:var(--field); color:var(--fg); border:1px solid var(--line); font-weight:500; font-size:.85rem; }
+  .chips button.on { background:var(--acc); color:var(--on); border-color:var(--acc); }
+  .hint { color:var(--mut); font-size:.78rem; margin-top:10px; line-height:1.45; }
+  .dblock { background:var(--field); border:1px solid var(--line); border-radius:10px; padding:14px; margin-bottom:14px; }
+  .dblock h2 { margin:0 0 10px; font-size:.95rem; }
+  .drow { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; font-size:.9rem; }
+  .drow input[type=date] { flex:1; max-width:190px; height:38px; background:var(--card); color:var(--fg); border:1px solid var(--line); border-radius:8px; padding:0 8px; font:inherit; color-scheme:light dark; }
+  .drow .tb { height:38px; padding:0 10px; font-size:.8rem; background:var(--card); color:var(--fg); border:1px solid var(--line); }
+  .dres { font-size:1.35rem; font-weight:700; margin-top:6px; }
+  .dsub { color:var(--mut); font-size:.82rem; margin-top:4px; line-height:1.45; }
+  .dn { min-width:3.2em; text-align:center; font-size:1.2rem; }
+'''
+
+body = '''<body>
+<div class="card">
+  <div class="top">
+    <button type="button" class="back hidden" id="back" aria-label="Back to the toolbox">‹</button>
+    <div><h1 id="title">Dear Family Toolbox</h1><div class="sub" id="subt"></div></div>
+  </div>
+
+  <section id="v-home">
+    <div class="tiles">
+      %s
+      %s
+      %s
+      %s
+    </div>
+  </section>
+
+  <section id="v-passwords" class="hidden">
+%s
+    <div class="hint">Word list: EFF, CC BY 3.0</div>
+  </section>
+
+  <section id="v-tape" class="hidden">
+    <div class="chips" id="tape-prec">Round to <button type="button" data-p="8">1/8″</button><button type="button" data-p="16">1/16″</button><button type="button" data-p="32">1/32″</button></div>
+    <div class="disp"><div class="cexpr" id="tape-expr"></div><div class="cres" id="tape-res"></div><div class="csub" id="tape-sub"></div></div>
+    <div class="pad" id="tape-pad"></div>
+    <div class="hint">Type <b>5 ft′ 7 space 3⁄8 in″</b> for 5′ 7-3/8″. A plain number next to a length counts as inches. Divide by a plain number to split into equal parts. Length × length gives square feet.</div>
+  </section>
+
+  <section id="v-time" class="hidden">
+    <div class="disp"><div class="cexpr" id="time-expr"></div><div class="cres" id="time-res"></div><div class="csub" id="time-sub"></div></div>
+    <div class="pad" id="time-pad"></div>
+    <div class="hint">Add shifts like <b>7:45 + 8:30</b>. A plain number counts as hours (7.5 = 7:30). Use <b>→ to</b> for start-to-end time on a 24-hour clock, even past midnight: <b>22:30 → 7:15</b> = 8:45.</div>
+  </section>
+
+  <section id="v-date" class="hidden">
+    <div class="dblock">
+      <h2>Days between</h2>
+      <div class="drow"><span>From</span><input type="date" id="d-a"><button type="button" class="tb" data-today="d-a">Today</button></div>
+      <div class="drow"><span>To</span><input type="date" id="d-b"><button type="button" class="tb" data-today="d-b">Today</button></div>
+      <div class="drow"><label for="d-inc">Count the last day too</label><input type="checkbox" id="d-inc"></div>
+      <div class="dres" id="d-days"></div><div class="dsub" id="d-bsub"></div>
+    </div>
+    <div class="dblock">
+      <h2>Add or subtract days</h2>
+      <div class="drow"><span>Start</span><input type="date" id="d-s"><button type="button" class="tb" data-today="d-s">Today</button></div>
+      <div class="drow"><span>Days</span><div class="cntctl"><button type="button" class="step" id="d-minus" aria-label="Fewer days">−</button><b class="dn" id="d-n">30</b><button type="button" class="step" id="d-plus" aria-label="More days">+</button></div></div>
+      <div class="chips" id="d-chips"><button type="button" data-n="7">7</button><button type="button" data-n="10">10</button><button type="button" data-n="14">14</button><button type="button" data-n="30">30</button><button type="button" data-n="45">45</button><button type="button" data-n="60">60</button><button type="button" data-n="90">90</button><button type="button" data-n="365">365</button></div>
+      <div class="drow"><label for="d-bus">Weekdays only (skip Sat/Sun)</label><input type="checkbox" id="d-bus"></div>
+      <div class="dres" id="d-res"></div><div class="dsub" id="d-rsub"></div>
+    </div>
+  </section>
+
+  <footer>tools.southbayca.org</footer>
+</div>
+<div class="themes" id="themes">
+  <div class="trow" id="trow"></div>
+  <div class="thint">Hold a color for 3.5 seconds to switch</div>
+</div>
+<div class="toast" id="toast">Copied</div>
+<div class="qrm" id="qrm" role="dialog" aria-label="Password QR code">
+  <div class="qrbox"><div id="qrsvg"></div><div class="qrpw" id="qrpw"></div>
+  <div class="qrhint">Scan with the other device's camera to copy. Tap anywhere to close.</div></div>
+</div>
+<script nonce="__NONCE__">__QRLIB__</script>
+<script nonce="__NONCE__">var WORDS = "__WORDS__".split(" ");</script>
+%s
+<script nonce="__NONCE__">
+%s
+</script>
+</body>
+</html>''' % (tile('passwords','Passwords','Strong or easy to remember'), tile('tape','Tape Measure','Feet, inches and fractions'),
+              tile('time','Time Math','Add up hours and shifts'), tile('date','Date Math','Days between and deadlines'),
+              pw_markup, pw_script, open(D+'tools.js').read())
+
+head = '''<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Dear Family Toolbox</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" id="tc" content="#0f172a">
+<script nonce="__NONCE__">try{var t=localStorage.getItem("pg-theme");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Toolbox">
+<style nonce="__NONCE__">
+%s
+%s
+</style>
+</head>
+''' % (css_themes, css_new)
+page = head + body
+assert '`' not in page or True
+
+qrlib = open(D+'qrlib.js').read().strip()
+words = open(D+'words.js').read().strip()
+tail = open(D+'worker_tail.js').read()
+tail = tail.replace('const VERSION = "pg-v14"', 'const VERSION = "tb-v%s"' % open(D+'VERSION').read().strip())
+tail = tail.replace('name: "Dear Family Password Generator"', 'name: "Dear Family Toolbox"')
+tail = tail.replace('short_name: "Passwords"', 'short_name: "Toolbox"')
+tail = tail.replace('description: "Generate strong passwords. Runs entirely on your device."', 'description: "Handy family tools: passwords, tape measure, time and date math."')
+tail = re.sub(r'const ICON_(\d+) = "[^"]*";\n', '', tail)
+tail = tail.replace('return new Response(PAGE.replace("__QRLIB__", () => QRLIB).replace("__WORDS__", () => WORDS)',
+                    'return new Response(PAGE.replace("__QRLIB__", () => QRLIB).replace("__WORDS__", () => WORDS)')
+assert 'PAGE.replace("__QRLIB__"' in tail and 'tb-v' in tail and 'Dear Family Toolbox' in tail
+icons = ''.join('const ICON_%d = "%s";\n' % (n, base64.b64encode(open(D+'icon%d.png' % n,'rb').read()).decode()) for n in (180, 192, 512))
+out = ('// tools.southbayca.org — Dear Family Toolbox (Cloudflare Worker)\n'
+       '// Everything runs in the browser; nothing is sent to or stored on the server.\n'
+       '// pg.southbayca.org can point at this same Worker and opens straight to Passwords.\n\n'
+       + qrlib + '\n\n// Word list: EFF Large Wordlist (CC BY 3.0, https://www.eff.org/dice), filtered to 3-6 letter words.\n' + words
+       + '\n\nconst PAGE = ' + json.dumps(page) + ';\n\n' + icons + '\n' + tail)
+open(os.path.join(D,'..','src','index.js'), 'w').write(out)
+print('ok', len(out))

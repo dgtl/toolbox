@@ -1,0 +1,310 @@
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
+
+  // ---------- Router ----------
+  var VIEWS = {
+    home:      ["Dear Family Toolbox", "Handy tools, right on your phone."],
+    passwords: ["Password Generator", "Generated in your browser. Nothing is sent or saved."],
+    tape:      ["Tape Measure", "Add, subtract, multiply and divide feet, inches and fractions."],
+    time:      ["Time Math", "Hours and minutes, the way a timecard works."],
+    date:      ["Date Math", "Days between dates, and deadlines."]
+  };
+  var PG_HOST = location.hostname.indexOf("pg.") === 0;
+  function route() {
+    var v = location.hash.replace(/^#\/?/, "") || (PG_HOST ? "passwords" : "home");
+    if (!VIEWS[v]) v = "home";
+    Object.keys(VIEWS).forEach(function (k) { $("v-" + k).classList.toggle("hidden", k !== v); });
+    $("title").textContent = VIEWS[v][0];
+    $("subt").textContent = VIEWS[v][1];
+    $("back").classList.toggle("hidden", v === "home");
+    document.title = v === "home" ? "Dear Family Toolbox" : VIEWS[v][0] + " · Dear Family Toolbox";
+    window.scrollTo(0, 0);
+  }
+  window.addEventListener("hashchange", route);
+  $("back").addEventListener("click", function () { location.hash = "#/"; });
+  Array.prototype.forEach.call(document.querySelectorAll(".tile"), function (t) {
+    t.addEventListener("click", function () { location.hash = "#/" + t.getAttribute("data-go"); });
+  });
+  route();
+
+  // ---------- Shared calculator (custom keypad, no phone keyboard) ----------
+  var OPS = "+−×÷→";
+  function makeCalc(o) {
+    var expr = "", done = false;
+    var exprEl = $(o.id + "-expr"), resEl = $(o.id + "-res"), subEl = $(o.id + "-sub"), pad = $(o.id + "-pad");
+    function pretty(s) { return s.replace(/'/g, "′").replace(/"/g, "″"); }
+    function show(final) {
+      exprEl.textContent = expr ? pretty(expr) : "\u00a0";
+      subEl.innerHTML = "";
+      if (!expr.trim()) { resEl.textContent = o.empty; resEl.className = "cres dim"; return; }
+      var r;
+      try { r = o.evaluate(expr); } catch (e) { r = { error: e.message || "Check the entry" }; }
+      if (r.error) {
+        resEl.textContent = final ? r.error : (resEl.dataset.last || o.empty);
+        resEl.className = "cres " + (final ? "bad" : "dim");
+        return;
+      }
+      resEl.textContent = r.main; resEl.dataset.last = r.main;
+      resEl.className = "cres" + (final ? "" : " dim");
+      (r.lines || []).forEach(function (l) { var d = document.createElement("div"); d.textContent = l; subEl.appendChild(d); });
+      return r;
+    }
+    function press(k) {
+      if (k === "C") { expr = ""; done = false; resEl.dataset.last = ""; show(); return; }
+      if (k === "⌫") { expr = done ? "" : expr.replace(/\s*[+−×÷→]\s*$|.$/, ""); done = false; show(); return; }
+      if (k === "=") {
+        var r = show(true);
+        if (r && r.carry !== undefined) { expr = r.carry; done = true; exprEl.textContent = pretty(expr) + " ="; }
+        return;
+      }
+      if (OPS.indexOf(k) >= 0) {
+        done = false;
+        if (!expr.trim() && k !== "−") return;
+        expr = expr.replace(/\s*[+−×÷→]\s*$/, "").replace(/\s+$/, "");
+        expr += " " + k + " ";
+        show(); return;
+      }
+      if (done) { expr = ""; done = false; }
+      if (k === " ") { if (/\S$/.test(expr)) expr += " "; show(); return; }
+      expr += k; show();
+    }
+    o.keys.forEach(function (row) {
+      row.forEach(function (k) {
+        var b = document.createElement("button"); b.type = "button";
+        var key = k[0], label = k[1] || k[0], cls = k[2] || "";
+        b.className = "key " + cls; b.textContent = label;
+        if (k[3]) b.style.gridColumn = "span " + k[3];
+        b.addEventListener("click", function () { press(key); if (navigator.vibrate) navigator.vibrate(5); });
+        pad.appendChild(b);
+      });
+    });
+    show();
+    return { press: press, refresh: function () { show(done); } };
+  }
+
+  // Split "a + b × c" into values and operators, honoring × ÷ before + −.
+  function evalExpr(s, parseTerm, ops) {
+    s = s.trim();
+    var negFirst = s.charAt(0) === "−";
+    if (negFirst) s = s.slice(1).trim();
+    var parts = s.split(/\s*([+−×÷→])\s*/);
+    if (negFirst) parts[0] = "−" + parts[0];
+    if (parts.length % 2 === 0 || parts[parts.length - 1].trim() === "") throw new Error("Finish the entry");
+    var vals = [], opl = [];
+    for (var i = 0; i < parts.length; i++) {
+      if (i % 2) opl.push(parts[i]);
+      else {
+        var t = parts[i].trim(), neg = false;
+        if (t.charAt(0) === "−") { neg = true; t = t.slice(1).trim(); }
+        var v = parseTerm(t); if (neg) v.v = -v.v; vals.push(v);
+      }
+    }
+    [["→"], ["×", "÷"], ["+", "−"]].forEach(function (level) {
+      for (var j = 0; j < opl.length;) {
+        if (level.indexOf(opl[j]) >= 0) { vals.splice(j, 2, ops[opl[j]](vals[j], vals[j + 1])); opl.splice(j, 1); }
+        else j++;
+      }
+    });
+    return vals[0];
+  }
+  function num(x) { var n = parseFloat(x); if (isNaN(n)) throw new Error("Check the entry"); return n; }
+  function nice(n, d) { return (+n.toFixed(d)).toLocaleString("en-US", { maximumFractionDigits: d }); }
+  function dimOps(addPlainAs) {
+    return {
+      "+": function (a, b) { return addSub(a, b, 1); },
+      "−": function (a, b) { return addSub(a, b, -1); },
+      "×": function (a, b) { if (a.d + b.d > 2) throw new Error("Too many units multiplied"); return { v: a.v * b.v, d: a.d + b.d }; },
+      "÷": function (a, b) {
+        if (b.v === 0) throw new Error("Can't divide by zero");
+        if (a.d - b.d < 0) throw new Error("Can't divide by a length there");
+        return { v: a.v / b.v, d: a.d - b.d };
+      }
+    };
+    function addSub(a, b, sg) {
+      var d = a.d;
+      if (a.d !== b.d) { if (Math.min(a.d, b.d) === 0 && Math.max(a.d, b.d) === 1) d = 1; else throw new Error("Can't mix those units"); }
+      return { v: a.v + sg * b.v, d: d };
+    }
+  }
+
+  // ---------- Tape measure ----------
+  var prec = parseInt(store("tb-prec"), 10) || 16;
+  var TERM = /^(?:(\d+(?:\.\d+)?|\.\d+)\s*')?\s*(?:(\d+(?:\.\d+)?|\.\d+)(?:\s+(\d+)\/(\d+))?|(\d+)\/(\d+))?\s*(")?$/;
+  function tapeTerm(t) {
+    var m = TERM.exec(t);
+    if (!m || t === "") throw new Error("Check the entry");
+    var ft = m[1] !== undefined, inch = m[7] !== undefined;
+    var v = (ft ? num(m[1]) * 12 : 0);
+    if (m[2] !== undefined) v += num(m[2]);
+    if (m[3] !== undefined) { if (+m[4] === 0) throw new Error("Can't divide by zero"); v += m[3] / m[4]; }
+    if (m[5] !== undefined) { if (+m[6] === 0) throw new Error("Can't divide by zero"); v += m[5] / m[6]; }
+    if (!ft && m[2] === undefined && m[5] === undefined) throw new Error("Check the entry");
+    // fractions only make sense on a tape, so "3/8" or "7 3/8" count as inches
+    return { v: v, d: ft || inch || m[3] !== undefined || m[5] !== undefined ? 1 : 0 };
+  }
+  function gcd(a, b) { return b ? gcd(b, a % b) : a; }
+  function fracIn(n, p) { var w = Math.floor(n / p), r = n % p; if (!r) return { w: w, f: "" }; var g = gcd(r, p); return { w: w, f: (r / g) + "/" + (p / g) }; }
+  function fmtFtIn(inches, p) {
+    var neg = inches < 0 && Math.round(Math.abs(inches) * p) > 0, n = Math.round(Math.abs(inches) * p), fi = fracIn(n, p);
+    var ft = Math.floor(fi.w / 12), inch = fi.w % 12;
+    var show = inch && fi.f ? inch + "-" + fi.f : inch ? String(inch) : fi.f || "0";
+    var keep = inch && fi.f ? inch + " " + fi.f : inch ? String(inch) : fi.f || "0";
+    return {
+      s: (neg ? "−" : "") + (ft ? ft + "′ " : "") + show + "″",
+      c: (neg ? "−" : "") + (ft ? ft + "' " : "") + keep + '"'
+    };
+  }
+  function fmtIn(inches, p) {
+    var n = Math.round(Math.abs(inches) * p), fi = fracIn(n, p);
+    return (inches < 0 ? "−" : "") + (fi.w || !fi.f ? fi.w : "") + (fi.f ? (fi.w ? "-" : "") + fi.f : "") + "″";
+  }
+  var tape = makeCalc({
+    id: "tape", empty: "0″",
+    keys: [
+      [["C", "C", "fn"], ["⌫", "⌫", "fn"], ["÷", "÷", "op"], ["×", "×", "op"]],
+      [["7"], ["8"], ["9"], ["−", "−", "op"]],
+      [["4"], ["5"], ["6"], ["+", "+", "op"]],
+      [["1"], ["2"], ["3"], ["'", "ft ′", "unit"]],
+      [["0"], ["."], ["/", "⁄"], ['"', "in ″", "unit"]],
+      [[" ", "space", "fn", 2], ["=", "=", "eq", 2]]
+    ],
+    evaluate: function (s) {
+      var r = evalExpr(s, tapeTerm, dimOps());
+      var exact = Math.abs(Math.round(r.v * prec) - r.v * prec) < 1e-6;
+      if (r.d === 1) {
+        var f = fmtFtIn(r.v, prec), lines = [];
+        lines.push(fmtIn(r.v, prec) + " total inches");
+        lines.push(nice(r.v, 4) + " in · " + nice(r.v / 12, 4) + " ft");
+        lines.push(nice(r.v * 25.4, 1) + " mm · " + nice(r.v * 2.54, 2) + " cm");
+        if (!exact) lines.push("Rounded to the nearest 1/" + prec + "″");
+        return { main: (exact ? "" : "≈ ") + f.s, lines: lines, carry: f.c };
+      }
+      if (r.d === 2) {
+        return { main: nice(r.v / 144, 2) + " sq ft", lines: [nice(r.v, 2) + " sq in", nice(r.v * 0.00064516, 3) + " m²"] };
+      }
+      return { main: nice(r.v, 4), lines: [], carry: String(+r.v.toFixed(6)) };
+    }
+  });
+  function markPrec() {
+    Array.prototype.forEach.call(document.querySelectorAll("#tape-prec button"), function (b) { b.classList.toggle("on", +b.getAttribute("data-p") === prec); });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("#tape-prec button"), function (b) {
+    b.addEventListener("click", function () { prec = +b.getAttribute("data-p"); store("tb-prec", prec); markPrec(); tape.refresh(); });
+  });
+  markPrec();
+
+  // ---------- Time math ----------
+  function timeTerm(t) {
+    var m = /^(\d+):(\d{1,2})$/.exec(t);
+    if (m) { if (+m[2] > 59) throw new Error("Minutes go up to 59"); return { v: (+m[1]) * 60 + (+m[2]), d: 1, clock: true }; }
+    if (/^(\d+(\.\d+)?|\.\d+)$/.test(t)) return { v: num(t), d: 0 };
+    throw new Error("Check the entry");
+  }
+  var tops = dimOps();
+  var plainAdd = { "+": tops["+"], "−": tops["−"] };
+  ["+", "−"].forEach(function (op) {
+    tops[op] = function (a, b) { // plain number next to a time = hours
+      if (a.d === 1 && b.d === 0) b = { v: b.v * 60, d: 1 };
+      if (a.d === 0 && b.d === 1) a = { v: a.v * 60, d: 1 };
+      return plainAdd[op](a, b);
+    };
+  });
+  var tmul = tops["×"];
+  tops["×"] = function (a, b) { if (a.d && b.d) throw new Error("Multiply a time by a plain number"); return tmul(a, b); };
+  tops["→"] = function (a, b) {
+    if (!a.clock || !b.clock) throw new Error("Use clock times on both sides of →");
+    var d = ((b.v - a.v) % 1440 + 1440) % 1440;
+    return { v: d, d: 1 };
+  };
+  function hm(min) {
+    var neg = min < 0, m = Math.round(Math.abs(min)), h = Math.floor(m / 60), r = m % 60;
+    return (neg ? "−" : "") + h + ":" + (r < 10 ? "0" : "") + r;
+  }
+  makeCalc({
+    id: "time", empty: "0:00",
+    keys: [
+      [["C", "C", "fn"], ["⌫", "⌫", "fn"], ["÷", "÷", "op"], ["×", "×", "op"]],
+      [["7"], ["8"], ["9"], ["−", "−", "op"]],
+      [["4"], ["5"], ["6"], ["+", "+", "op"]],
+      [["1"], ["2"], ["3"], [":", ":", "unit"]],
+      [["0"], ["."], ["→", "→ to", "unit"], ["=", "=", "eq"]]
+    ],
+    evaluate: function (s) {
+      var r = evalExpr(s, timeTerm, tops);
+      if (r.d === 0) return { main: nice(r.v, 4), lines: [], carry: String(+r.v.toFixed(6)) };
+      var lines = [nice(r.v / 60, 2) + " hours (decimal)", nice(Math.round(r.v), 0) + " minutes"];
+      var a = Math.abs(r.v);
+      if (a >= 1440) { var dd = Math.floor(Math.round(a) / 1440); lines.push(dd + (dd === 1 ? " day " : " days ") + hm(Math.round(a) % 1440)); }
+      if (a > 2400) lines.push("40:00 regular + " + hm(a - 2400) + " over 40");
+      else if (a > 480 && a <= 1440) lines.push("8:00 regular + " + hm(a - 480) + " over 8");
+      return { main: hm(r.v), lines: lines, carry: hm(r.v).replace("−", "") === hm(r.v) ? hm(r.v) : undefined };
+    }
+  });
+
+  // ---------- Date math ----------
+  var DAY = 86400000, WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  function iso(d) { return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+  function parse(v) { var p = v.split("-"); return new Date(+p[0], p[1] - 1, +p[2]); }
+  function utc(d) { return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()); }
+  function long(d) { return d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" }); }
+  function busDays(a, b) { // weekdays after a, through b
+    var n = 0, s = a < b ? 1 : -1, d = new Date(a);
+    while (utc(d) !== utc(b)) { d.setDate(d.getDate() + s); if (d.getDay() % 6) n += s; }
+    return n;
+  }
+  var today = iso(new Date());
+  ["d-a", "d-b", "d-s"].forEach(function (id) { $(id).value = today; });
+
+  function between() {
+    if (!$("d-a").value || !$("d-b").value) return;
+    var a = parse($("d-a").value), b = parse($("d-b").value);
+    var n = Math.round((utc(b) - utc(a)) / DAY), inc = $("d-inc").checked ? (n >= 0 ? 1 : -1) : 0;
+    var total = n + inc, abs = Math.abs(total);
+    $("d-days").textContent = (total < 0 ? "−" : "") + abs.toLocaleString("en-US") + (abs === 1 ? " day" : " days");
+    var lines = [];
+    lines.push(Math.floor(abs / 7) + " weeks " + (abs % 7) + " days");
+    var bd = busDays(a, b) + (inc && a.getDay() % 6 ? inc : 0);
+    lines.push(Math.abs(bd) + " weekdays (Mon–Fri)");
+    var lo = a < b ? a : b, hi = a < b ? b : a, mo = (hi.getFullYear() - lo.getFullYear()) * 12 + hi.getMonth() - lo.getMonth();
+    if (hi.getDate() < lo.getDate()) mo--;
+    if (mo > 0) {
+      var t = new Date(lo); t.setMonth(t.getMonth() + mo);
+      var rd = Math.round((utc(hi) - utc(t)) / DAY);
+      lines.push(Math.floor(mo / 12) ? Math.floor(mo / 12) + " yr " + (mo % 12) + " mo " + rd + " d" : mo + " mo " + rd + " d");
+    }
+    lines.push(WD[a.getDay()] + " → " + WD[b.getDay()]);
+    $("d-bsub").textContent = lines.join(" · ");
+  }
+  var addN = parseInt(store("tb-addn"), 10); if (isNaN(addN)) addN = 30;
+  function addDays() {
+    if (!$("d-s").value) return;
+    var s = parse($("d-s").value), d = new Date(s), bus = $("d-bus").checked;
+    $("d-n").textContent = addN;
+    if (bus) { var left = Math.abs(addN), st = addN < 0 ? -1 : 1; while (left) { d.setDate(d.getDate() + st); if (d.getDay() % 6) left--; } }
+    else d.setDate(d.getDate() + addN);
+    $("d-res").textContent = long(d);
+    var cal = Math.round((utc(d) - utc(s)) / DAY);
+    $("d-rsub").textContent = bus ? cal + " calendar days · weekends skipped, holidays not" : (d.getDay() % 6 ? "" : "Falls on a weekend");
+    store("tb-addn", addN);
+  }
+  ["d-a", "d-b", "d-inc"].forEach(function (id) { $(id).addEventListener("input", between); $(id).addEventListener("change", between); });
+  ["d-s", "d-bus"].forEach(function (id) { $(id).addEventListener("input", addDays); $(id).addEventListener("change", addDays); });
+  [["d-minus", -1], ["d-plus", 1]].forEach(function (x) {
+    var b = $(x[0]), t1 = 0, t2 = 0;
+    function stop() { clearTimeout(t1); clearInterval(t2); }
+    b.addEventListener("pointerdown", function (e) {
+      e.preventDefault(); addN += x[1]; addDays();
+      t1 = setTimeout(function () { t2 = setInterval(function () { addN += x[1]; addDays(); }, 70); }, 400);
+    });
+    ["pointerup", "pointerleave", "pointercancel"].forEach(function (n) { b.addEventListener(n, stop); });
+    b.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("#d-chips button"), function (b) {
+    b.addEventListener("click", function () { addN = +b.getAttribute("data-n"); addDays(); });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-today]"), function (b) {
+    b.addEventListener("click", function () { var el = $(b.getAttribute("data-today")); el.value = iso(new Date()); el.dispatchEvent(new Event("change")); });
+  });
+  between(); addDays();
+})();
