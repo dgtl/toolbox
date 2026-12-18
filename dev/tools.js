@@ -244,7 +244,6 @@
     for (var d = 2; d <= 64; d *= 2) { var n = f * d; if (Math.abs(n - Math.round(n)) < 1e-6) { n = Math.round(n); if (!n || n === d) return n ? "" : "0"; var g = gcd(n, d); return n / g + "/" + d / g; } }
     var m = Math.round(f * 64), g2 = gcd(m, 64); return "≈ " + m / g2 + "/" + 64 / g2;
   }
-  function inchName(w) { var ft = Math.floor(w / 12), inch = w % 12; return (ft ? ft + "′ " : "") + inch + "″"; }
   var rulV = 0;
   function rulerAt(e) {
     var term = String(e || "").split(/\s[+−×÷→]\s/).pop().trim().replace(/^[−-]\s*/, "");
@@ -255,7 +254,7 @@
     rMk.style.left = pct + "%";
     rLab.style.transform = "translateX(-" + (f * 100) + "%)";
     rLab.textContent = (exactFrac(f) || "0") + "″";
-    rL.textContent = inchName(whole); rR.textContent = inchName(whole + 1);
+    rL.textContent = (whole % 12) + "″"; rR.textContent = (whole % 12 + 1) + "″";
   }
   var tapeView = store("tb-tapeview") === "1";
   function showView() {
