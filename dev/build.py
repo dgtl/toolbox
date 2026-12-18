@@ -55,22 +55,32 @@ css_new = r'''
   #v-tape .cexpr { font-size:.85rem; min-height:1.25em; }
   #v-tape .cres { font-size:clamp(1.3rem, 6.5vw, 1.75rem); margin-top:0; }
   #v-tape .cmem { top:8px; left:12px; font-size:.72rem; }
-  .tinfo { height:70px; margin-top:2px; }
+  .tinfo { height:58px; margin-top:2px; }
   #v-tape .csub { font-size:.72rem; line-height:1.38; margin-top:0; }
   #v-tape .disp { overflow:hidden; }
-  .ruler { position:absolute; left:0; right:0; bottom:0; height:78px; }
-  .rtape { position:absolute; left:0; right:0; bottom:0; height:46px; background:#f6c90e; }
+  .ruler { position:absolute; left:0; right:0; bottom:0; height:64px; }
+  .rtape { position:absolute; left:0; right:0; bottom:0; height:34px; background:#f6c90e; }
   .rtape svg { position:absolute; left:0; top:0; width:100%; height:100%; }
-  .rl, .rr { position:absolute; bottom:3px; font-size:11px; font-weight:700; color:#111; }
+  .rl, .rr { position:absolute; bottom:2px; font-size:10px; font-weight:700; color:#111; }
   .rl { left:12px; } .rr { right:12px; }
   .rmk { position:absolute; top:0; bottom:0; width:0; left:2%; transition:left .25s ease; }
-  .rlab { position:absolute; top:2px; left:0; font-size:11px; font-weight:700; color:#e11d2e; white-space:nowrap; }
-  .rtri { position:absolute; top:17px; left:-7px; width:0; height:0; border-left:7px solid transparent; border-right:7px solid transparent; border-top:10px solid #e11d2e; }
-  .rline { position:absolute; top:26px; bottom:0; left:-1px; width:2.5px; background:#e11d2e; }
+  .rlab { position:absolute; top:0; left:0; font-size:11px; font-weight:700; color:#e11d2e; white-space:nowrap; }
+  .rtri { position:absolute; top:14px; left:-6px; width:0; height:0; border-left:6px solid transparent; border-right:6px solid transparent; border-top:9px solid #e11d2e; }
+  .rline { position:absolute; top:22px; bottom:0; left:-1px; width:2.5px; background:#e11d2e; }
   .tmem { gap:6px !important; margin-bottom:6px !important; }
   .tmem .key { height:34px !important; font-size:.85rem !important; }
   #v-tape .key { font-size:1.1rem; }
   .tbody { display:flex; gap:8px; height:336px; }
+  body.fit { height:100vh; height:100dvh; min-height:0; overflow:hidden; padding:calc(8px + env(safe-area-inset-top)) 8px calc(8px + env(safe-area-inset-bottom)); }
+  body.fit .card { padding:12px; height:100%; display:flex; flex-direction:column; }
+  body.fit #top, body.fit footer, body.fit .themes { display:none; }
+  body.fit #v-tape { flex:1; min-height:0; display:flex; flex-direction:column; }
+  body.fit .tbody { flex:1; min-height:0; height:auto; }
+  .rlbl { white-space:nowrap; }
+  @media (max-width:380px) { .rto { display:none; } #v-tape .chips button[data-p] { padding:0 6px; } }
+  .ttitle { text-align:center; font-weight:700; font-size:1.05rem; margin:0 0 8px; }
+  .chips .home { flex:none; width:32px; height:28px; padding:0 !important; display:flex; align-items:center; justify-content:center; margin-right:2px; }
+  .home svg { width:17px; height:17px; fill:none; stroke:var(--fg); stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
   .tL { flex:2; display:grid; grid-template-columns:1fr 1fr; grid-auto-rows:1fr; gap:6px; }
   .tR { flex:3; display:flex; flex-direction:column; border-left:2px solid var(--line); padding-left:10px; }
   .tpad { flex:1; display:grid; grid-template-columns:repeat(3, 1fr); grid-auto-rows:1fr; gap:6px; }
@@ -98,7 +108,7 @@ css_new = r'''
 
 body = '''<body>
 <div class="card">
-  <div class="top">
+  <div class="top" id="top">
     <button type="button" class="back hidden" id="back" aria-label="Back to the toolbox">‹</button>
     <div><h1 id="title">Dear Family Toolbox</h1><div class="sub" id="subt"></div></div>
   </div>
@@ -118,12 +128,12 @@ body = '''<body>
   </section>
 
   <section id="v-tape" class="hidden">
-    <div class="chips" id="tape-prec">Round to <button type="button" data-p="8">1/8″</button><button type="button" data-p="16">1/16″</button><button type="button" data-p="32">1/32″</button><label class="tgl" for="tape-vw">Tape <button type="button" role="switch" class="sw2" id="tape-vw" aria-checked="false" aria-label="Show tape"><i></i></button></label></div>
+    <div class="ttitle">Tape Measure Calculator</div>
+    <div class="chips" id="tape-prec"><button type="button" class="home" id="tape-home" aria-label="Back to the toolbox"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7"/><path d="M6 10v9h12v-9"/><path d="M10 19v-5h4v5"/></svg></button><span class="rlbl">Round<span class="rto"> to</span></span><button type="button" data-p="8">1/8″</button><button type="button" data-p="16">1/16″</button><button type="button" data-p="32">1/32″</button><label class="tgl" for="tape-vw">Tape <button type="button" role="switch" class="sw2" id="tape-vw" aria-checked="false" aria-label="Show tape"><i></i></button></label></div>
     <div class="disp"><div class="cmem" id="tape-memi"></div><div class="cexpr" id="tape-expr"></div><div class="cres" id="tape-res"></div><div class="tinfo"><div class="csub" id="tape-sub"></div><div class="ruler hidden" id="tape-ruler"></div></div></div>
     <div class="tmem" id="tape-mem"></div>
     <div class="tbody"><div class="tL" id="tape-L"></div><div class="tR"><div class="tcap">Fraction top ▲</div><div class="tpad" id="tape-N"></div><div class="tcap tdiv">Fraction bottom ▼</div><div class="tpad" id="tape-D"></div></div></div>
     <div class="tops" id="tape-ops"></div>
-    <div class="hint">Tap <b>5</b>, <b>ft ′</b>, <b>7</b> on the left, then <b>3</b> on the top pad and <b>8</b> on the bottom pad for 5′ 7-3/8″. A plain number next to a length counts as inches. Divide by a plain number to split into equal parts. Length × length gives square feet. M+ and M− keep a running total, even after you close the app.</div>
   </section>
 
   <section id="v-time" class="hidden">

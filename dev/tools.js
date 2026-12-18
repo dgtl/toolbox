@@ -18,11 +18,13 @@
     $("title").textContent = VIEWS[v][0];
     $("subt").textContent = VIEWS[v][1];
     $("back").classList.toggle("hidden", v === "home");
+    document.body.classList.toggle("fit", v === "tape");
     document.title = v === "home" ? "Dear Family Toolbox" : VIEWS[v][0] + " · Dear Family Toolbox";
     window.scrollTo(0, 0);
   }
   window.addEventListener("hashchange", route);
   $("back").addEventListener("click", function () { location.hash = "#/"; });
+  $("tape-home").addEventListener("click", function () { location.hash = "#/"; });
   Array.prototype.forEach.call(document.querySelectorAll(".tile"), function (t) {
     t.addEventListener("click", function () { location.hash = "#/" + t.getAttribute("data-go"); });
   });
