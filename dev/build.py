@@ -55,10 +55,18 @@ css_new = r'''
   #v-tape .cexpr { font-size:.85rem; min-height:1.25em; }
   #v-tape .cres { font-size:clamp(1.3rem, 6.5vw, 1.75rem); margin-top:0; }
   #v-tape .cmem { top:8px; left:12px; font-size:.72rem; }
-  .tinfo { height:64px; margin-top:2px; }
+  .tinfo { height:70px; margin-top:2px; }
   #v-tape .csub { font-size:.72rem; line-height:1.38; margin-top:0; }
-  .ruler svg { display:block; width:100%; height:64px; }
-  .rmark { transition:transform .25s ease; }
+  #v-tape .disp { overflow:hidden; }
+  .ruler { position:absolute; left:0; right:0; bottom:0; height:78px; }
+  .rtape { position:absolute; left:0; right:0; bottom:0; height:46px; background:#f6c90e; }
+  .rtape svg { position:absolute; left:0; top:0; width:100%; height:100%; }
+  .rl, .rr { position:absolute; bottom:3px; font-size:11px; font-weight:700; color:#111; }
+  .rl { left:12px; } .rr { right:12px; }
+  .rmk { position:absolute; top:0; bottom:0; width:0; left:2%; transition:left .25s ease; }
+  .rlab { position:absolute; top:2px; left:0; font-size:11px; font-weight:700; color:#e11d2e; white-space:nowrap; }
+  .rtri { position:absolute; top:17px; left:-7px; width:0; height:0; border-left:7px solid transparent; border-right:7px solid transparent; border-top:10px solid #e11d2e; }
+  .rline { position:absolute; top:26px; bottom:0; left:-1px; width:2.5px; background:#e11d2e; }
   .tmem { gap:6px !important; margin-bottom:6px !important; }
   .tmem .key { height:34px !important; font-size:.85rem !important; }
   #v-tape .key { font-size:1.1rem; }

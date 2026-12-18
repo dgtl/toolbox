@@ -216,34 +216,46 @@
     var n = Math.round(Math.abs(inches) * p), fi = fracIn(n, p);
     return (inches < 0 ? "−" : "") + (fi.w || !fi.f ? fi.w : "") + (fi.f ? (fi.w ? "-" : "") + fi.f : "") + "″";
   }
-  // Live 1-inch tape: 16 ticks, red locator at the fraction of the number being typed.
-  var SV = "http://www.w3.org/2000/svg", rul = $("tape-ruler"), rulMark, rulLbl, rulL, rulR;
-  function el(n, at, par) { var e = document.createElementNS(SV, n); for (var k in at) e.setAttribute(k, at[k]); if (par) par.appendChild(e); return e; }
+  // Live 1-inch tape along the bottom of the display; red locator drops from the top
+  // to the exact fraction of the number being typed (in-between ticks for 1/32, 1/64...).
+  var SV = "http://www.w3.org/2000/svg", rul = $("tape-ruler"), rMk, rLab, rL, rR;
   (function buildRuler() {
-    var svg = el("svg", { viewBox: "0 0 320 66", "aria-hidden": "true" }, rul);
-    el("rect", { x: 10, y: 4, width: 300, height: 38, rx: 3, fill: "#f6c90e" }, svg);
+    var tp = document.createElement("div"); tp.className = "rtape";
+    var svg = document.createElementNS(SV, "svg");
+    svg.setAttribute("viewBox", "0 0 1000 46"); svg.setAttribute("preserveAspectRatio", "none"); svg.setAttribute("aria-hidden", "true");
     for (var i = 0; i <= 16; i++) {
-      var x = 10 + i * 300 / 16, h = i % 16 === 0 ? 38 : i % 8 === 0 ? 26 : i % 4 === 0 ? 20 : i % 2 === 0 ? 14 : 9;
-      el("line", { x1: x, y1: 4, x2: x, y2: 4 + h, stroke: "#111", "stroke-width": i % 16 === 0 ? 2.4 : i % 4 === 0 ? 1.8 : 1.3 }, svg);
+      var x = 20 + i * 960 / 16, h = i % 16 === 0 ? 34 : i % 8 === 0 ? 26 : i % 4 === 0 ? 19 : i % 2 === 0 ? 13 : 8;
+      var ln = document.createElementNS(SV, "line");
+      ln.setAttribute("x1", x); ln.setAttribute("x2", x); ln.setAttribute("y1", 0); ln.setAttribute("y2", h);
+      ln.setAttribute("stroke", "#111"); ln.setAttribute("vector-effect", "non-scaling-stroke");
+      ln.setAttribute("stroke-width", i % 16 === 0 ? 2.4 : i % 4 === 0 ? 1.8 : 1.3);
+      svg.appendChild(ln);
     }
-    rulL = el("text", { x: 15, y: 38, "font-size": 11, "font-weight": 700, fill: "#111" }, svg);
-    rulR = el("text", { x: 305, y: 38, "font-size": 11, "font-weight": 700, fill: "#111", "text-anchor": "end" }, svg);
-    rulMark = el("g", { class: "rmark" }, svg);
-    el("line", { x1: 0, y1: 0, x2: 0, y2: 48, stroke: "#e11d2e", "stroke-width": 2.5 }, rulMark);
-    el("path", { d: "M0 45 l-6 9 h12 z", fill: "#e11d2e" }, rulMark);
-    rulLbl = el("text", { x: 10, y: 65, "font-size": 11, "font-weight": 700, fill: "#e11d2e", "text-anchor": "middle" }, svg);
+    tp.appendChild(svg);
+    rL = document.createElement("span"); rL.className = "rl"; tp.appendChild(rL);
+    rR = document.createElement("span"); rR.className = "rr"; tp.appendChild(rR);
+    rMk = document.createElement("div"); rMk.className = "rmk";
+    rLab = document.createElement("b"); rLab.className = "rlab"; rMk.appendChild(rLab);
+    var tri = document.createElement("i"); tri.className = "rtri"; rMk.appendChild(tri);
+    var line = document.createElement("i"); line.className = "rline"; rMk.appendChild(line);
+    rul.appendChild(tp); rul.appendChild(rMk);
   })();
+  function exactFrac(f) { // nearest of 1/2 ... 1/64, reduced; "≈" if not exact
+    for (var d = 2; d <= 64; d *= 2) { var n = f * d; if (Math.abs(n - Math.round(n)) < 1e-6) { n = Math.round(n); if (!n || n === d) return n ? "" : "0"; var g = gcd(n, d); return n / g + "/" + d / g; } }
+    var m = Math.round(f * 64), g2 = gcd(m, 64); return "≈ " + m / g2 + "/" + 64 / g2;
+  }
+  function inchName(w) { var ft = Math.floor(w / 12), inch = w % 12; return (ft ? ft + "′ " : "") + inch + "″"; }
   var rulV = 0;
   function rulerAt(e) {
     var term = String(e || "").split(/\s[+−×÷→]\s/).pop().trim().replace(/^[−-]\s*/, "");
     if (!term) rulV = 0;
     else { try { rulV = Math.abs(tapeTerm(term).v); } catch (x) { /* half-typed: keep the last spot */ } }
-    var p = Math.max(prec, 16), n = Math.round(rulV * p), whole = Math.floor(n / p), part = n % p;
-    var x = 10 + (part / p) * 300, fi = fracIn(part, p);
-    rulMark.style.transform = "translateX(" + x + "px)";
-    rulLbl.setAttribute("x", Math.min(296, Math.max(24, x)));
-    rulLbl.textContent = (fi.f || "0") + "″";
-    rulL.textContent = whole; rulR.textContent = whole + 1;
+    var v = Math.round(rulV * 1e6) / 1e6, whole = Math.floor(v), f = v - whole;
+    var pct = 2 + f * 96;
+    rMk.style.left = pct + "%";
+    rLab.style.transform = "translateX(-" + (f * 100) + "%)";
+    rLab.textContent = (exactFrac(f) || "0") + "″";
+    rL.textContent = inchName(whole); rR.textContent = inchName(whole + 1);
   }
   var tapeView = store("tb-tapeview") === "1";
   function showView() {
