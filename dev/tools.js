@@ -47,7 +47,7 @@
   $("back").addEventListener("click", function () { location.hash = "#/"; });
   $("tape-home").addEventListener("click", function () { location.hash = "#/"; });
   Array.prototype.forEach.call(document.querySelectorAll(".tile"), function (t) {
-    t.addEventListener("click", function () { location.hash = "#/" + t.getAttribute("data-go"); });
+    t.addEventListener("click", function () { var g = t.getAttribute("data-go"); if (g === "morse") { location.href = "/morse"; return; } location.hash = "#/" + g; });
   });
   route();
 

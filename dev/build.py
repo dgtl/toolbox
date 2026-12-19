@@ -12,6 +12,7 @@ ICONS = {
  'passwords': '<rect x="6" y="11" width="12" height="9" rx="2"/><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/>',
  'tape': '<rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7 7v4M11 7v3M15 7v4M19 7v3"/>',
  'time': '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+ 'morse': '<path d="M12 3v3M5.6 5.6l2.1 2.1M18.4 5.6l-2.1 2.1"/><rect x="8" y="10" width="8" height="11" rx="2"/><path d="M10 14h1M13 14h1M10 17h4"/>',
  'date': '<rect x="4" y="5.5" width="16" height="14.5" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>',
 }
 def tile(k, name, line):
@@ -170,6 +171,7 @@ body = '''<body>
       %s
       %s
       %s
+      %s
     </div>
   </section>
 
@@ -231,6 +233,7 @@ body = '''<body>
 </body>
 </html>''' % (tile('passwords','Passwords','Strong or easy to remember'), tile('tape','Tape Measure','Feet, inches and fractions'),
               tile('time','Time Math','Add up hours and shifts'), tile('date','Date Math','Days between and deadlines'),
+              tile('morse','Flash Morse','Text by flashlight and camera'),
               pw_markup, pw_script, open(D+'tools.js').read())
 
 head = '''<!DOCTYPE html>
@@ -274,6 +277,6 @@ out = ('// tools.southbayca.org — Dear Family Toolbox (Cloudflare Worker)\n'
        '// Everything runs in the browser; nothing is sent to or stored on the server.\n'
        '// pg.southbayca.org can point at this same Worker and opens straight to Passwords.\n\n'
        + qrlib + '\n\n// Word list: EFF Large Wordlist (CC BY 3.0, https://www.eff.org/dice), filtered to 3-6 letter words.\n' + words
-       + '\n\nconst PAGE = ' + json.dumps(page) + ';\n\n' + icons + '\n' + tail)
+       + '\n\nconst PAGE = ' + json.dumps(page) + ';\n\nconst MORSE = ' + json.dumps(open(D+'morse.html').read()) + ';\n\n' + icons + '\n' + tail)
 open(os.path.join(D,'..','src','index.js'), 'w').write(out)
 print('ok', len(out))
