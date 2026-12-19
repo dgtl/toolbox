@@ -70,7 +70,8 @@ const POLITICS = [ // left to right, each tried directly then through Google New
 ];
 const PLACES = ["Lawndale", "Hawthorne", "Torrance", "Redondo Beach", "Gardena", "Manhattan Beach", "Hermosa Beach", "Lennox", "El Segundo",
   "Inglewood", "Harbor Gateway", "Palos Verdes", "Lomita", "Carson", "San Pedro", "South Bay"];
-const PLACE_RE = new RegExp("\\b(" + PLACES.join("|") + ")\\b", "i");
+const PLACE_RE = new RegExp("\\b(" + PLACES.join("|") + ")\\b"); // case-sensitive: "El Segundo", not "el segundo"
+const JUNK_RE = /weather underground|forecast|weather alert|precipitation|obituar/i;
 const LOCAL_FEEDS = [["Easy Reader", "https://easyreadernews.com/feed/"]];
 const LOCAL_Q = ["Lawndale California", "Torrance", "Redondo Beach", "Hawthorne California", "Gardena", "Manhattan Beach", "El Segundo", "Hermosa Beach"];
 const CRIME_Q = ["Lawndale sheriff", "Lennox sheriff", "Torrance police", "Hawthorne police California", "Gardena police", "Redondo Beach police", "Inglewood police", "Manhattan Beach police"];
@@ -136,11 +137,11 @@ async function newsFor(tab, sub) {
   if (tab === "local") {
     const lists = await Promise.all(LOCAL_Q.map((q) => search(q, 7)).concat(LOCAL_FEEDS.map(([n, u]) => getFeed(u, n))));
     const week = Date.now() - 8 * 864e5;
-    return { items: tidy(lists.flat().filter((i) => PLACE_RE.test(i.t) && (!i.ts || i.ts > week)), 40) };
+    return { items: tidy(lists.flat().filter((i) => PLACE_RE.test(i.t) && !JUNK_RE.test(i.t + " " + i.src) && (!i.ts || i.ts > week)), 40) };
   }
   if (tab === "crime") {
     const lists = await Promise.all(CRIME_Q.map((q) => search(q, 10)).concat(LOCAL_FEEDS.map(([n, u]) => getFeed(u, n))));
-    return { items: tidy(lists.flat().filter((i) => PLACE_RE.test(i.t) && CRIME_RE.test(i.t)), 30) };
+    return { items: tidy(lists.flat().filter((i) => PLACE_RE.test(i.t) && CRIME_RE.test(i.t) && !JUNK_RE.test(i.t + " " + i.src)), 30) };
   }
   return null;
 }
@@ -189,7 +190,7 @@ async function cachedJson(request, ctx, key, ttl, make) {
   let body, status = 200;
   try { body = await make(); if (!body) { body = { error: "Unknown feed" }; status = 404; } }
   catch (e) { body = { error: String(e.message || e) }; status = 502; }
-  const res = new Response(JSON.stringify(body), { status, headers: { ...COMMON, "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=" + ttl } });
+  const res = new Response(JSON.stringify(body), { status, headers: { ...COMMON, "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=" + Math.min(ttl, 300) } });
   if (status === 200) ctx.waitUntil(cache.put(ck, res.clone()));
   return res;
 }

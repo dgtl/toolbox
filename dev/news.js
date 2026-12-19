@@ -21,9 +21,10 @@
     var h = Math.round(m / 60); if (h < 24) return h + " hr ago";
     var d = Math.round(h / 24); return d === 1 ? "yesterday" : d + " days ago";
   }
+  var fresh = false;
   function getJSON(url) {
     if (mem[url] && Date.now() - mem[url].at < 5 * 60000) return Promise.resolve(mem[url].v);
-    return fetch(url).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || "Couldn't load"); mem[url] = { at: Date.now(), v: j }; return j; }); });
+    return fetch(url, fresh ? { cache: "no-cache" } : {}).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || "Couldn't load"); mem[url] = { at: Date.now(), v: j }; return j; }); });
   }
 
   function chips(box, list, cur, onPick) {
@@ -148,7 +149,7 @@
   AREAS.forEach(function (a) { var o = el("option", "", a === "Citywide" ? "Citywide (all LAPD)" : a); o.value = a; sel.appendChild(o); });
   sel.value = area;
   sel.addEventListener("change", function () { area = sel.value; store("tb-news-area", area); crime(); });
-  $("n-refresh").addEventListener("click", function () { mem = {}; show(); });
+  $("n-refresh").addEventListener("click", function () { mem = {}; fresh = true; show(); });
 
   function maybe() { if (/^#\/?news$/.test(location.hash) && !started) { started = true; show(); } }
   window.addEventListener("hashchange", maybe);
