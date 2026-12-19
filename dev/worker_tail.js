@@ -68,8 +68,15 @@ const POLITICS = [ // left to right, each tried directly then through Google New
   ["Fox News", "https://moxie.foxnews.com/google-publisher/politics.xml", "foxnews.com"],
   ["Washington Examiner", "https://www.washingtonexaminer.com/section/politics/feed/", "washingtonexaminer.com"],
 ];
-const LOCAL_Q = ['Lawndale California', 'Torrance OR Hawthorne OR "Redondo Beach" OR Gardena OR "Manhattan Beach" OR "Hermosa Beach"', '"South Bay" Los Angeles'];
-const CRIME_Q = ['(Lawndale OR Hawthorne OR Torrance OR Gardena OR Lennox OR Inglewood OR "Redondo Beach" OR "Harbor Gateway") (police OR sheriff OR arrest OR shooting OR robbery OR burglary OR crime)'];
+const PLACES = ["Lawndale", "Hawthorne", "Torrance", "Redondo Beach", "Gardena", "Manhattan Beach", "Hermosa Beach", "Lennox", "El Segundo",
+  "Inglewood", "Harbor Gateway", "Palos Verdes", "Lomita", "Carson", "San Pedro", "South Bay"];
+const PLACE_RE = new RegExp("\\b(" + PLACES.join("|") + ")\\b", "i");
+const LOCAL_FEEDS = [["Daily Breeze", "https://www.dailybreeze.com/feed/"], ["Easy Reader", "https://easyreadernews.com/feed/"]];
+const LOCAL_Q = ['"Lawndale" Los Angeles', '"Torrance" OR "Redondo Beach" OR "Hermosa Beach" OR "Manhattan Beach"', '"Hawthorne" OR "Gardena" OR "El Segundo" California', '"South Bay" Los Angeles'];
+const CRIME_WORDS = "(police OR sheriff OR deputies OR arrested OR shooting OR stabbing OR robbery OR burglary OR crash OR suspect)";
+const CRIME_Q = ['"Lawndale" OR "Lennox" ' + CRIME_WORDS, '"Torrance" OR "Redondo Beach" OR "Hermosa Beach" ' + CRIME_WORDS,
+  '"Hawthorne" OR "Gardena" OR "Inglewood" California ' + CRIME_WORDS];
+const CRIME_RE = /police|sheriff|deput|arrest|shoot|shot|stab|robber|burglar|theft|stolen|crash|suspect|killed|murder|homicide|chase|charged|carjack|assault|missing|investigat/i;
 
 function unent(s) {
   return s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/<[^>]+>/g, "")
@@ -81,7 +88,7 @@ function parseRss(xml, src) {
   const out = [];
   for (const m of xml.matchAll(/<item[\s>][\s\S]*?<\/item>/gi)) {
     const x = m[0];
-    let t = tag(x, "title"), link = tag(x, "link"), s = tag(x, "source") || src || "";
+    let t = tag(x, "title"), link = tag(x, "link"), s = tag(x, "source") || tag(x, "News:Source") || src || "";
     if (!link) { const g = x.match(/<guid[^>]*>([^<]+)</i); if (g && /^https?:/.test(g[1].trim())) link = g[1].trim(); }
     if (s && t.endsWith(" - " + s)) t = t.slice(0, -(s.length + 3));
     const ts = Date.parse(tag(x, "pubDate") || tag(x, "dc:date")) || 0;
@@ -114,7 +121,7 @@ function tidy(items, max) {
 async function newsFor(tab, sub) {
   if (tab === "sports") {
     const keys = TEAMS[sub] ? [sub] : Object.keys(TEAMS);
-    const lists = await Promise.all(keys.map((k) => search(TEAMS[k][1], 4).then((a) => a.map((i) => Object.assign(i, { team: TEAMS[k][0] })))));
+    const lists = await Promise.all(keys.map((k) => search(TEAMS[k][1], 4).then((a) => a.filter((i) => new RegExp("\\b" + TEAMS[k][0] + "\\b", "i").test(i.t)).map((i) => Object.assign(i, { team: TEAMS[k][0] })))));
     return { items: tidy(lists.flat(), 40) };
   }
   if (tab === "politics") {
@@ -127,8 +134,15 @@ async function newsFor(tab, sub) {
     for (let i = 0; i < 8; i++) for (const l of lists) if (l[i]) out.push(l[i]);
     return { items: out, sources: POLITICS.map((p) => p[0]) };
   }
-  if (tab === "local") return { items: tidy((await Promise.all(LOCAL_Q.map((q) => search(q, 7)))).flat(), 40) };
-  if (tab === "crime") return { items: tidy((await Promise.all(CRIME_Q.map((q) => search(q, 10)))).flat(), 30) };
+  if (tab === "local") {
+    const lists = await Promise.all(LOCAL_Q.map((q) => search(q, 7)).concat(LOCAL_FEEDS.map(([n, u]) => getFeed(u, n))));
+    const week = Date.now() - 8 * 864e5;
+    return { items: tidy(lists.flat().filter((i) => PLACE_RE.test(i.t) && (!i.ts || i.ts > week)), 40) };
+  }
+  if (tab === "crime") {
+    const lists = await Promise.all(CRIME_Q.map((q) => search(q, 10)).concat(LOCAL_FEEDS.map(([n, u]) => getFeed(u, n))));
+    return { items: tidy(lists.flat().filter((i) => PLACE_RE.test(i.t) && CRIME_RE.test(i.t)), 30) };
+  }
   return null;
 }
 
@@ -156,17 +170,21 @@ async function crimeFor(area) {
     q({ $select: "max(date_occ) AS mx", $where: area ? "trim(area_name) = '" + area + "'" : "1=1" }),
   ]);
   const last = (mx[0] && mx[0].mx || "").slice(0, 7); // newest month in the data is still filling in, so leave it out
-  const months = [...new Set(rows.map((r) => r.m.slice(0, 7)))].filter((m) => m < last).sort().slice(-25);
+  let months = [...new Set(rows.map((r) => r.m.slice(0, 7)))].filter((m) => m < last).sort().slice(-25);
   const series = CRIME_CATS.map(([name]) => ({ name, n: months.map(() => 0) }));
   for (const r of rows) {
     const mi = months.indexOf(r.m.slice(0, 7)); if (mi < 0) continue;
     const cm = r.d.match(/-\s*([0-9]{2}[0-9A-Z])\s*$/); const code = cm ? cm[1] : "";
     CRIME_CATS.forEach(([, f], i) => { if (f(code, r.d)) series[i].n[mi] += +r.n; });
   }
+  // LAPD switched to NIBRS in 2024; drop early months that are only partly in this dataset
+  const tot = months.map((_, i) => series.reduce((a, x) => a + x.n[i], 0)), med = [...tot].sort((a, b) => a - b)[tot.length >> 1] || 0;
+  let cut = 0; while (cut < months.length - 13 && tot[cut] < med * 0.6) cut++;
+  if (cut) { months = months.slice(cut); series.forEach((x) => { x.n = x.n.slice(cut); }); }
   return { area: area || "Citywide", months, series, through: mx[0] && mx[0].mx ? mx[0].mx.slice(0, 10) : null };
 }
 async function cachedJson(request, ctx, key, ttl, make) {
-  const cache = caches.default, ck = new Request("https://cache.toolbox/" + key);
+  const cache = caches.default, ck = new Request("https://cache.toolbox/" + VERSION + "/" + key);
   const hit = await cache.match(ck);
   if (hit) return hit;
   let body, status = 200;
