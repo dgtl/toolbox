@@ -261,6 +261,9 @@ css_new = r'''
   .apw { font-size:.8rem; color:var(--mut); line-height:1.35; }
   :root[data-theme="dark"] .apl { color:#fbbf24; }
   @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .apl { color:#fbbf24; } }
+  .amap { display:block; margin:8px 0 10px; text-decoration:none; color:var(--mut); font-size:.78rem; }
+  .amapc { border-radius:10px; overflow:hidden; border:1px solid var(--line); aspect-ratio:2/1; background:#e5e3df; margin-bottom:4px; }
+  .amapc canvas { display:block; width:100%; height:100%; }
   .abusy { position:fixed; inset:0; background:rgba(0,0,0,.55); display:none; align-items:center; justify-content:center; z-index:30; }
   .abusy.show { display:flex; } .abusy div { background:var(--card); color:var(--fg); padding:16px 22px; border-radius:12px; font-weight:600; }
 

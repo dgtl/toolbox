@@ -260,6 +260,14 @@ async function accRead(request, env) {
     year: up(o.year, 4), make: up(o.make, 30), model: up(o.model, 30), vin: up(o.vin, 17).replace(/[^A-Z0-9]/g, "") };
   return ajson({ insurance: x.company || x.policy ? x : null });
 }
+async function accTile(m) {
+  const z = +m[1], x = +m[2], y = +m[3], n = 2 ** z;
+  if (z < 3 || z > 19 || x >= n || y >= n) return new Response("Not found", { status: 404 });
+  const r = await fetch("https://tile.openstreetmap.org/" + z + "/" + x + "/" + y + ".png",
+    { headers: { "user-agent": "DearFamilyToolbox/1.0 (+https://tools.southbayca.org)", referer: "https://tools.southbayca.org/" }, cf: { cacheEverything: true, cacheTtl: 604800 } });
+  if (!r.ok) return new Response("Map tile unavailable", { status: 502 });
+  return new Response(r.body, { headers: { ...COMMON, "content-type": "image/png", "cache-control": "public, max-age=604800" } });
+}
 async function accVin(url) {
   const v = (url.searchParams.get("v") || "").toUpperCase().replace(/[^A-HJ-NPR-Z0-9]/g, "");
   if (v.length !== 17) return ajson({ error: "bad vin" }, 400);
@@ -313,6 +321,7 @@ async function db(env) {
       env.ACCDB.prepare("CREATE TABLE IF NOT EXISTS packets (case_id TEXT PRIMARY KEY, data TEXT NOT NULL)"),
       env.ACCDB.prepare("CREATE TABLE IF NOT EXISTS addenda (id INTEGER PRIMARY KEY AUTOINCREMENT, case_id TEXT NOT NULL, pid TEXT NOT NULL, name TEXT, at INTEGER NOT NULL, ins TEXT, photos TEXT)"),
     ]);
+    for (const col of ["lat REAL", "lon REAL"]) { try { await env.ACCDB.prepare("ALTER TABLE cases ADD COLUMN " + col).run(); } catch (e) { /* already there */ } }
     dbReady = true;
   }
   return env.ACCDB;
@@ -344,7 +353,7 @@ async function buildPacket(D, c) {
     if (!p || (!p.name && !photos.length)) continue; // scanned the code but never filled anything in
     people.push({ pid: r.pid, done: !!r.done, party: p, photos });
   }
-  return { id: c.id, when: c.when_at, where: c.where_txt, report: c.report, created: c.created, closed: c.closed_at, exp: c.exp, people };
+  return { id: c.id, when: c.when_at, where: c.where_txt, report: c.report, lat: c.lat, lon: c.lon, created: c.created, closed: c.closed_at, exp: c.exp, people };
 }
 // Permanently delete exchanges past their purge date (runs hourly and whenever one is started).
 async function purge(env) {
@@ -393,7 +402,7 @@ async function accCase(request, env, url, pathname) {
     const p = await getPart(D, c, q("pid"), q("secret"));
     const host = await D.prepare("SELECT data FROM parts WHERE case_id = ? AND pid = ?").bind(c.id, c.host_pid).first();
     const hostName = host && host.data ? JSON.parse(host.data).name || "" : "";
-    const out = { status: c.status, exp: c.exp, hostName, isHost, when: c.when_at, where: c.where_txt, report: c.report };
+    const out = { status: c.status, exp: c.exp, hostName, isHost, when: c.when_at, where: c.where_txt, report: c.report, lat: c.lat, lon: c.lon };
     if (p) {
       out.me = { pid: p.pid, done: !!p.done, party: p.data ? JSON.parse(p.data) : null };
       out.me.photos = ((await D.prepare("SELECT k FROM photos WHERE case_id = ? AND pid = ? AND add_id IS NULL AND removed = 0 ORDER BY at").bind(c.id, p.pid).all()).results || []).map((x) => x.k);
@@ -422,7 +431,8 @@ async function accCase(request, env, url, pathname) {
   if (r === "incident") { // host: when / where / report number
     if (!isHost) return ajson({ error: "forbidden" }, 403);
     if (c.status !== "open") return ajson({ error: "This exchange is closed." }, 409);
-    await D.prepare("UPDATE cases SET when_at = ?, where_txt = ?, report = ? WHERE id = ?").bind(clip(b.when, 20), clip(b.where, 300), clip(b.report, 60), c.id).run();
+    const la = +b.lat, lo = +b.lon, pin = isFinite(la) && isFinite(lo) && Math.abs(la) <= 90 && Math.abs(lo) <= 180 && (la || lo);
+    await D.prepare("UPDATE cases SET when_at = ?, where_txt = ?, report = ?, lat = ?, lon = ? WHERE id = ?").bind(clip(b.when, 20), clip(b.where, 300), clip(b.report, 60), pin ? la : null, pin ? lo : null, c.id).run();
     return ajson({ ok: true });
   }
   if (r === "close") { // host: lock it and build the packet
@@ -506,6 +516,8 @@ export default {
       try {
         if (pathname === "/api/acc/read" && request.method === "POST") return await accRead(request, env);
         if (pathname === "/api/acc/vin") return await accVin(url);
+        const tm = pathname.match(/^\/api\/acc\/tile\/(\d{1,2})\/(\d{1,7})\/(\d{1,7})\.png$/);
+        if (tm) return await accTile(tm);
         if (pathname === "/api/acc/where") return await accWhere(url);
         return await accCase(request, env, url, pathname);
       } catch (e) { return ajson({ error: "Something went wrong. Try again." }, 502); }

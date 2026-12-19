@@ -217,6 +217,39 @@
     return b;
   }
 
+  // ---------- map: OpenStreetMap tiles (through our worker) with a pin at the GPS spot ----------
+  var MW = 640, MH = 320, MZ = 17;
+  function drawMap(lat, lon) {
+    return new Promise(function (res) {
+      var c = document.createElement("canvas"); c.width = MW; c.height = MH;
+      var g = c.getContext("2d"), n = 256 * Math.pow(2, MZ), r = lat * Math.PI / 180;
+      var px = (lon + 180) / 360 * n, py = (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n;
+      var x0 = px - MW / 2, y0 = py - MH / 2, jobs = [];
+      g.fillStyle = "#e5e3df"; g.fillRect(0, 0, MW, MH);
+      for (var tx = Math.floor(x0 / 256); tx <= Math.floor((x0 + MW) / 256); tx++) for (var ty = Math.floor(y0 / 256); ty <= Math.floor((y0 + MH) / 256); ty++) (function (tx, ty) {
+        jobs.push(new Promise(function (ok) { var im = new Image(); im.onload = function () { g.drawImage(im, Math.round(tx * 256 - x0), Math.round(ty * 256 - y0)); ok(); }; im.onerror = ok; im.src = "/api/acc/tile/" + MZ + "/" + tx + "/" + ty + ".png"; }));
+      })(tx, ty);
+      Promise.all(jobs).then(function () {
+        var cx = MW / 2, cy = MH / 2; // pin: tip at the spot
+        g.fillStyle = "rgba(0,0,0,.25)"; g.beginPath(); g.ellipse(cx, cy, 9, 3.5, 0, 0, 2 * Math.PI); g.fill();
+        g.fillStyle = "#dc2626"; g.strokeStyle = "#fff"; g.lineWidth = 3;
+        g.beginPath(); g.moveTo(cx, cy); g.bezierCurveTo(cx - 6, cy - 14, cx - 17, cy - 22, cx - 17, cy - 34); g.arc(cx, cy - 34, 17, Math.PI, 0); g.bezierCurveTo(cx + 17, cy - 22, cx + 6, cy - 14, cx, cy); g.closePath(); g.fill(); g.stroke();
+        g.fillStyle = "#fff"; g.beginPath(); g.arc(cx, cy - 34, 6, 0, 2 * Math.PI); g.fill();
+        var t = "© OpenStreetMap contributors"; g.font = "13px system-ui, sans-serif"; var w = g.measureText(t).width + 10;
+        g.fillStyle = "rgba(255,255,255,.85)"; g.fillRect(MW - w, MH - 20, w, 20); g.fillStyle = "#333"; g.fillText(t, MW - w + 5, MH - 6);
+        res(c);
+      });
+    });
+  }
+  function mapsLink(lat, lon) { return /iPhone|iPad|Macintosh/.test(navigator.userAgent) ? "https://maps.apple.com/?ll=" + lat + "," + lon + "&q=Accident%20location" : "https://www.google.com/maps/search/?api=1&query=" + lat + "," + lon; }
+  function mapBlock(lat, lon) {
+    var a = el("a", "amap"); a.href = mapsLink(lat, lon); a.target = "_blank"; a.rel = "noopener";
+    var slot = el("div", "amapc"); a.appendChild(slot);
+    a.appendChild(el("span", null, "Tap for directions · " + (+lat).toFixed(5) + ", " + (+lon).toFixed(5)));
+    drawMap(+lat, +lon).then(function (c) { slot.appendChild(c); });
+    return a;
+  }
+
   // ---------- form pieces ----------
   var ROLES = { driver: "Driver", passenger: "Passenger", witness: "Witness" };
   function field(obj, path, label, opts, onInput) {
@@ -395,7 +428,8 @@
     b.appendChild(el("p", "ahint", "Each person scans it and fills in their own info. You'll see them here as they finish."));
     var r = el("div", "aroster"); r.id = "acc-roster"; b.appendChild(r); paintRoster();
     var inc = el("div", "agf");
-    var save = function () { clearTimeout(save.t); save.t = setTimeout(function () { api("/api/acc/incident", { id: CID, key: C.key, when: INFO.when, where: INFO.where, report: INFO.report }).catch(function (e) { toast(e.message); }); }, 800); };
+    var save = function () { clearTimeout(save.t); save.t = setTimeout(function () { api("/api/acc/incident", { id: CID, key: C.key, when: INFO.when, where: INFO.where, report: INFO.report, lat: INFO.lat, lon: INFO.lon }).catch(function (e) { toast(e.message); }); }, 800); };
+    var mapSlot = el("div"); var paintMap = function () { mapSlot.textContent = ""; if (INFO.lat != null && INFO.lon != null) mapSlot.appendChild(mapBlock(INFO.lat, INFO.lon)); };
     var wf = field(INFO, "when", "Date and time", { type: "datetime-local" }, save);
     var rf = field(INFO, "report", "Police report # (if any)", { cap: true }, save);
     inc.appendChild(wf); inc.appendChild(rf);
@@ -406,11 +440,12 @@
       busy(true, "Finding where you are...");
       navigator.geolocation.getCurrentPosition(function (pos) {
         var la = pos.coords.latitude.toFixed(6), lo = pos.coords.longitude.toFixed(6);
+        INFO.lat = +la; INFO.lon = +lo; paintMap();
         api("/api/acc/where?lat=" + la + "&lon=" + lo).then(function (j) { INFO.where = ((j.address || "") + " (" + la + ", " + lo + ")").toUpperCase(); }).catch(function () { INFO.where = la + ", " + lo; })
           .then(function () { busy(false); wh.querySelector("input").value = INFO.where; save(); });
       }, function () { busy(false); toast("Couldn't get your location"); }, { enableHighAccuracy: true, timeout: 15000 });
     }));
-    var g = el("div", "ag"); g.appendChild(el("h3", null, "Where and when")); g.appendChild(whereRow); g.appendChild(inc); b.appendChild(g);
+    var g = el("div", "ag"); g.appendChild(el("h3", null, "Where and when")); g.appendChild(whereRow); g.appendChild(mapSlot); paintMap(); g.appendChild(inc); b.appendChild(g);
     b.appendChild(btn("Close it out and make the packet", "abig warn", closeOut));
     b.appendChild(el("p", "ahint", "Closing locks everyone's info. After that, people can only add updated insurance or more photos, stamped with their name and the time."));
     timers.push(setInterval(function () { if (visible()) refreshRoster(); }, 5000));
@@ -477,6 +512,7 @@
     var top = el("div", "ablock");
     top.appendChild(el("h2", null, "Accident information exchange"));
     top.appendChild(table([["When", fmtWhen(pk.when)], ["Where", pk.where], ["Police report #", pk.report], ["Closed out", fmtTs(pk.closed)]].filter(function (x) { return x[1]; })));
+    if (pk.lat != null && pk.lon != null) top.appendChild(mapBlock(pk.lat, pk.lon));
     top.appendChild(btn("Download PDF", "abig", makePdf));
     if (INFO && INFO.isHost) top.appendChild(btn("Show the QR code", "sec abtn2", showQR));
     top.appendChild(el("p", "ahint", "This is the record everyone got. It can't be changed; later additions show below as addendums."));
@@ -551,6 +587,13 @@
       text("Accident information exchange", { bold: true, size: 18 }); y -= 2;
       text("Made with the Dear Family Toolbox. Each person entered their own information.", { grey: true, size: 9.5 }); y -= 6;
       kv([["When", fmtWhen(pk.when)], ["Where", pk.where], ["Police report #", pk.report], ["Closed out", fmtTs(pk.closed)], ["Online copy deleted", purgeDate(pk.exp) + " (permanently)"]].filter(function (x) { return x[1]; }));
+      if (pk.lat != null && pk.lon != null) {
+        busy(true, "Adding the map...");
+        var mc = await drawMap(+pk.lat, +pk.lon), mimg = await doc.embedJpg(Uint8Array.from(atob(mc.toDataURL("image/jpeg", 0.85).split(",")[1]), function (ch) { return ch.charCodeAt(0); }));
+        var mw = W - 2 * M, mh = mw * MH / MW; need(mh + 26);
+        page.drawImage(mimg, { x: M, y: y - mh - 4, width: mw, height: mh }); y -= mh + 8;
+        text("GPS " + (+pk.lat).toFixed(5) + ", " + (+pk.lon).toFixed(5), { grey: true, size: 9.5 });
+      }
       pk.people.forEach(function (x, i) { rule(); text((i + 1) + ". " + ROLES[x.party.role] + ": " + (x.party.name || "(no name)"), { bold: true, size: 13 }); y -= 2; kv(rows(x.party)); if (x.photos.length) text(x.photos.length + " photo" + (x.photos.length === 1 ? "" : "s") + " from this person follow.", { grey: true, size: 9.5 }); });
       if (PK.addenda.length) {
         rule(); text("Addendums (added after closing)", { bold: true, size: 13 });

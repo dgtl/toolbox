@@ -44,4 +44,5 @@ on the phone with pdf-lib, photos two to a page with who added them). After that
 - License (PDF417) and VIN barcodes are read on the phone (`dev/scanner.js`, ported from PoliceDoc; ZXing at `/zxing.js`).
 - Insurance cards are read on the phone with Tesseract (`public/lib`, same files as PoliceDoc), Gemini as a backup.
 - Registration card, plate, printed VIN and license-front photos go to Gemini via `POST /api/acc/read` (secret `GEMINI_API_KEY`, optional `GEMINI_MODEL`).
+- GPS pin: map from OpenStreetMap tiles proxied at `/api/acc/tile/z/x/y.png` (edge-cached a week), drawn with a pin on the host screen, packet and PDF; tap opens Apple/Google Maps.
 - `/api/acc/vin` decodes year/make/model from NHTSA; `/api/acc/where` turns GPS into a street address (OpenStreetMap).
