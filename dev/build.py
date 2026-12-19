@@ -13,6 +13,7 @@ ICONS = {
  'tape': '<rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7 7v4M11 7v3M15 7v4M19 7v3"/>',
  'time': '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
  'news': '<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M7 9h10M7 12.5h10M7 16h6"/>',
+ 'accident': '<path d="M5 16V11l2-4.5h10L19 11v5"/><path d="M4 16h16v2.5H4z"/><circle cx="8" cy="13" r=".9"/><circle cx="16" cy="13" r=".9"/><path d="M12 2.5v2M7.2 3.6l1 1.6M16.8 3.6l-1 1.6"/>',
  'date': '<rect x="4" y="5.5" width="16" height="14.5" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>',
 }
 def tile(k, name, line):
@@ -202,7 +203,48 @@ css_new = r'''
   .nspark { width:84px; height:28px; flex:none; }
   .nsl { fill:none; stroke:var(--acc); stroke-width:2; stroke-linejoin:round; stroke-linecap:round; }
   .nsd { fill:var(--acc); }
+  /* ---- Accident Exchange ---- */
+  .ablock { border:1px solid var(--line); border-radius:12px; padding:12px; margin-bottom:12px; background:var(--field); }
+  .ablock h2, .ag h3 { font-size:.95rem; margin:0 0 8px; }
+  .ag h3 { font-size:.8rem; text-transform:uppercase; letter-spacing:.06em; color:var(--mut); margin:12px 0 6px; }
+  .agf { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .af { display:flex; flex-direction:column; gap:3px; min-width:0; }
+  .af.wide { grid-column:1 / -1; }
+  .af span { font-size:.72rem; color:var(--mut); font-weight:600; }
+  .af input, .af textarea, #v-accident select, .arow input { width:100%; box-sizing:border-box; background:var(--card); color:var(--fg); border:1px solid var(--line); border-radius:8px; padding:9px 10px; font:inherit; font-size:16px; min-width:0; }
+  .af textarea { min-height:60px; resize:vertical; }
+  .arow { display:flex; gap:8px; align-items:flex-end; margin-bottom:8px; }
+  .arow .af { flex:1; } .arow button { min-height:42px; }
+  .acard { border:1px solid var(--line); border-radius:12px; padding:12px; margin-bottom:12px; background:var(--field); }
+  .ahead { display:flex; align-items:center; gap:8px; margin-bottom:10px; }
+  .ahead b { flex:1; font-size:1rem; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .ahead select { width:auto; padding:6px 8px; }
+  .aacts { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:6px; }
+  .abtn { min-height:42px; flex:1 1 calc(50% - 8px); }
+  .alink { background:none; color:var(--acc); padding:6px 4px; min-height:36px; }
+  .achk { display:flex; align-items:center; gap:8px; margin:12px 0 0; font-size:.9rem; }
+  .agrid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .asq { aspect-ratio:1; padding:0; border-radius:10px; overflow:hidden; background:var(--card); border:1px solid var(--line); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; color:var(--mut); }
+  .asq img { width:100%; height:100%; object-fit:cover; display:block; }
+  .asq.empty { border:2px dashed var(--line); }
+  .asq svg { width:30px; height:30px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linejoin:round; }
+  .asq span { font-size:.75rem; font-weight:600; }
+  .abig { width:100%; min-height:52px; font-size:1rem; margin-top:4px; }
+  .ahint { font-size:.8rem; color:var(--mut); margin:6px 0 0; }
+  .aadd { display:flex; gap:8px; margin-bottom:12px; } .aadd button { flex:1; min-height:42px; }
+  .amodal { position:fixed; inset:0; background:rgba(0,0,0,.85); display:none; flex-direction:column; align-items:center; justify-content:center; gap:14px; z-index:20; padding:20px; }
+  .amodal.show { display:flex; }
+  .amodal img { max-width:100%; max-height:70vh; border-radius:10px; }
+  .amodal .abts { display:flex; gap:10px; } .amodal .abts button { min-height:46px; padding:0 20px; }
+  #acc-qr { width:min(80vw,340px); background:#fff; padding:8px; border-radius:12px; } #acc-qr svg { display:block; width:100%; }
+  .aurl { color:#fff; font-size:.85rem; word-break:break-all; text-align:center; }
+  .aqh { color:#ddd; font-size:.9rem; text-align:center; max-width:340px; }
+  .abusy { position:fixed; inset:0; background:rgba(0,0,0,.55); display:none; align-items:center; justify-content:center; z-index:30; }
+  .abusy.show { display:flex; } .abusy div { background:var(--card); color:var(--fg); padding:16px 22px; border-radius:12px; font-weight:600; }
+
 '''
+acc_css2 = open(D+'scanner.css').read()
+css_new += acc_css2
 
 body = '''<body>
 <div class="card" id="card">
@@ -217,6 +259,7 @@ body = '''<body>
   <section id="v-home">
     <div class="tbar hidden" id="tile-bar"><span>Drag the tiles into any order.</span><button type="button" id="tile-done">Done</button></div>
     <div class="tiles">
+      %s
       %s
       %s
       %s
@@ -276,6 +319,29 @@ body = '''<body>
     <div class="nfoot"><span class="hint" id="n-note"></span><button type="button" class="sec" id="n-refresh">Refresh</button></div>
   </section>
 
+  <section id="v-accident" class="hidden">
+    <div class="ablock">
+      <h2>What happened</h2>
+      <div class="agf">
+        <label class="af"><span>Date and time</span><input type="datetime-local" id="acc-when"></label>
+        <label class="af"><span>Police report #</span><input type="text" id="acc-report"></label>
+      </div>
+      <div class="arow"><label class="af"><span>Location</span><input type="text" id="acc-where" placeholder="Street and cross street"></label><button type="button" class="sec" id="acc-gps">Use GPS</button></div>
+      <label class="af wide"><span>Notes</span><textarea id="acc-notes" placeholder="What happened, road and weather, injuries"></textarea></label>
+    </div>
+    <div id="acc-parties"></div>
+    <div class="aadd"><button type="button" class="sec" id="acc-add-drv">+ Add driver</button><button type="button" class="sec" id="acc-add-wit">+ Add witness</button></div>
+    <div class="ablock">
+      <h2>Photos <span class="ahint" id="acc-pcount"></span></h2>
+      <div class="agrid" id="acc-photos"></div>
+      <p class="ahint">Tap a square to take a picture or pick from your photos. Tap a photo to see it or remove it.</p>
+    </div>
+    <button type="button" class="abig" id="acc-share">Share: make the QR code</button>
+    <p class="ahint" id="acc-sh-note"></p>
+    <div class="aadd"><button type="button" class="sec hidden" id="acc-sh-del">Delete shared copy</button><button type="button" class="sec" id="acc-new">Start new</button></div>
+    <div class="hint">License and VIN barcodes are read on your phone. Photos of an insurance card, plate or printed VIN are read by Google Gemini.</div>
+  </section>
+
   <footer>tools.southbayca.org</footer>
 </div>
 <div class="themes" id="themes">
@@ -287,6 +353,9 @@ body = '''<body>
   <div class="qrbox"><div id="qrsvg"></div><div class="qrpw" id="qrpw"></div>
   <div class="qrhint">Scan with the other device's camera to copy. Tap anywhere to close.</div></div>
 </div>
+<div class="amodal" id="acc-pv"><img id="acc-pv-img" alt="Photo"><div class="abts"><button type="button" class="sec" id="acc-pv-del">Remove</button><button type="button" id="acc-pv-close">Close</button></div></div>
+<div class="amodal" id="acc-qrm" role="dialog" aria-label="Share QR code"><div id="acc-qr"></div><div class="aurl" id="acc-qr-url"></div><div class="aqh">Have each person point their phone camera at this code. They get every driver's info and all the photos.</div><div class="abts"><button type="button" class="sec" id="acc-qr-send">Text or email the link</button><button type="button" id="acc-qr-close">Done</button></div></div>
+<div class="abusy" id="acc-busy"><div id="acc-busy-t">Reading...</div></div>
 <script nonce="__NONCE__">__QRLIB__</script>
 <script nonce="__NONCE__">var WORDS = "__WORDS__".split(" ");</script>
 %s
@@ -299,10 +368,16 @@ body = '''<body>
 <script nonce="__NONCE__">
 %s
 </script>
+<script nonce="__NONCE__">
+%s
+</script>
+<script nonce="__NONCE__">
+%s
+</script>
 </body>
 </html>''' % (tile('passwords','Passwords','Strong or easy to remember'), tile('tape','Tape Measure','Feet, inches and fractions'),
-              tile('time','Time Math','Add up hours and shifts'), tile('date','Date Math','Days between and deadlines'), tile('news','News Feed','Sports, politics, local and crime'),
-              pw_markup, pw_script, open(D+'tools.js').read(), open(D+'reorder.js').read(), open(D+'news.js').read())
+              tile('time','Time Math','Add up hours and shifts'), tile('date','Date Math','Days between and deadlines'), tile('news','News Feed','Sports, politics, local and crime'), tile('accident','Accident Exchange','Swap info with one QR code'),
+              pw_markup, pw_script, open(D+'tools.js').read(), open(D+'reorder.js').read(), open(D+'news.js').read(), open(D+'scanner.js').read(), open(D+'accident.js').read())
 
 head = '''<!DOCTYPE html>
 <html lang="en">
@@ -335,7 +410,7 @@ tail = open(D+'worker_tail.js').read()
 tail = tail.replace('const VERSION = "pg-v14"', 'const VERSION = "tb-v%s"' % open(D+'VERSION').read().strip())
 tail = tail.replace('name: "Dear Family Password Generator"', 'name: "Dear Family Toolbox"')
 tail = tail.replace('short_name: "Passwords"', 'short_name: "Toolbox"')
-tail = tail.replace('description: "Generate strong passwords. Runs entirely on your device."', 'description: "Handy family tools: passwords, tape measure, time and date math, news."')
+tail = tail.replace('description: "Generate strong passwords. Runs entirely on your device."', 'description: "Handy family tools: passwords, tape measure, time and date math, news, accident exchange."')
 tail = re.sub(r'const ICON_(\d+) = "[^"]*";\n', '', tail)
 tail = tail.replace('return new Response(PAGE.replace("__QRLIB__", () => QRLIB).replace("__WORDS__", () => WORDS)',
                     'return new Response(PAGE.replace("__QRLIB__", () => QRLIB).replace("__WORDS__", () => WORDS)')
@@ -345,6 +420,6 @@ out = ('// tools.southbayca.org — Dear Family Toolbox (Cloudflare Worker)\n'
        '// Everything runs in the browser; nothing is sent to or stored on the server.\n'
        '// pg.southbayca.org can point at this same Worker and opens straight to Passwords.\n\n'
        + qrlib + '\n\n// Word list: EFF Large Wordlist (CC BY 3.0, https://www.eff.org/dice), filtered to 3-6 letter words.\n' + words
-       + '\n\nconst PAGE = ' + json.dumps(page) + ';\n\n' + icons + '\n' + tail)
+       + '\n\nconst ZXING = ' + json.dumps(open(D+'zxing.min.js').read()) + ';\n\nconst PAGE = ' + json.dumps(page) + ';\n\n' + icons + '\n' + tail)
 open(os.path.join(D,'..','src','index.js'), 'w').write(out)
 print('ok', len(out))

@@ -31,6 +31,7 @@ self.addEventListener("fetch", e => {
   const req = e.request;
   if (req.method !== "GET" || new URL(req.url).origin !== self.location.origin) return;
   if (req.mode === "navigate") {
+    if (new URL(req.url).pathname !== "/") return;
     e.respondWith(fetch(req).then(r => {
       const copy = r.clone(); caches.open(CACHE).then(c => c.put("/", copy)); return r;
     }).catch(() => caches.match("/")));
@@ -195,6 +196,172 @@ async function cachedJson(request, ctx, key, ttl, make) {
   return res;
 }
 
+// ---------- Accident Exchange ----------
+// Photo reading goes to Gemini (secret GEMINI_API_KEY). Shared copies live in KV (binding ACC) for 30 days.
+const ACC_TTL = 30 * 86400;
+const ajson = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...COMMON, "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
+const rid = (n) => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(n)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+async function sha(s) { return [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, "0")).join(""); }
+async function limited(request, env, what, max) { // per connection per day, kept in KV
+  if (!env.ACC) return false;
+  const k = "rl:" + what + ":" + new Date().toISOString().slice(0, 10) + ":" + (await sha(request.headers.get("cf-connecting-ip") || "")).slice(0, 24);
+  const n = +(await env.ACC.get(k)) || 0;
+  if (n >= max) return true;
+  await env.ACC.put(k, String(n + 1), { expirationTtl: 2 * 86400 });
+  return false;
+}
+const S = (props, req) => ({ type: "OBJECT", properties: Object.fromEntries(props.map((p) => [p, { type: "STRING" }])), required: req || [] });
+const READS = {
+  license: ["Read this driver license or ID card (front). Give the full name as first middle last, the license number exactly as printed, the issuing state as a two-letter code, date of birth as MM/DD/YYYY, street address, and city/state/ZIP as one line. Empty strings for anything you can't read.",
+    S(["name", "dl", "dlState", "dob", "street", "csz"])],
+  insurance: ["Read this auto insurance ID card. Give the insurance company, policy number, the claims or customer phone number, the named insured, the expiration date, and the vehicle's year, make, model and VIN if shown. Exactly as printed; empty strings for anything not shown.",
+    S(["company", "policy", "phone", "insured", "expires", "year", "make", "model", "vin"])],
+  plate: ["Read the vehicle license plate in this photo. Give the characters exactly as on the plate (letters and digits only, no spaces) and the two-letter state code printed on it if you can tell. Empty strings if no plate is readable.",
+    S(["plate", "state"])],
+  vin: ["Read the vehicle identification number (VIN) in this photo: 17 capital letters and digits (never I, O or Q), on a dashboard plate, door-jamb sticker, title, registration or insurance card. Give it exactly as printed, no spaces; most likely first. Empty list if none. Also give box: where the VIN is in the image, as [ymin, xmin, ymax, xmax] scaled 0 to 1000 (empty if none).",
+    { type: "OBJECT", properties: { vins: { type: "ARRAY", items: { type: "STRING" } }, box: { type: "ARRAY", items: { type: "INTEGER" } } }, required: ["vins"] }],
+};
+async function accRead(request, env) {
+  if (!env.GEMINI_API_KEY) return ajson({ error: "The photo reader isn't set up yet." }, 503);
+  const b = await request.json().catch(() => ({}));
+  const spec = READS[b.kind], img = String(b.image || "");
+  if (!spec || !img || img.length > 4e6 || !/^[A-Za-z0-9+/=]+$/.test(img)) return ajson({ error: "Bad request" }, 400);
+  if (await limited(request, env, "read", 200)) return ajson({ error: "That's a lot of photo reads today. Type it in for now." }, 429);
+  const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(env.GEMINI_MODEL || "gemini-flash-latest") + ":generateContent", {
+    method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
+    body: JSON.stringify({ contents: [{ parts: [{ inline_data: { mime_type: "image/jpeg", data: img } }, { text: spec[0] }] }],
+      generationConfig: { temperature: 0, responseMimeType: "application/json", responseSchema: spec[1] } }),
+  }).catch(() => null);
+  if (!r || !r.ok) return ajson({ error: "The photo reader isn't answering right now." }, 502);
+  let o = {};
+  try { o = JSON.parse(((await r.json()).candidates?.[0]?.content?.parts || []).map((x) => x.text || "").join("") || "{}"); } catch (e) { o = {}; }
+  const up = (s, n) => String(s || "").toUpperCase().trim().slice(0, n || 80);
+  if (b.kind === "vin") {
+    const vins = [...new Set((o.vins || []).map((v) => up(v).replace(/[^A-Z0-9]/g, "")).filter((v) => v.length === 17))].slice(0, 3);
+    const box = Array.isArray(o.box) && o.box.length === 4 && o.box.every((n) => n >= 0 && n <= 1000) ? o.box.map(Number) : null;
+    return ajson({ vins, box });
+  }
+  if (b.kind === "plate") return ajson({ plate: up(o.plate, 8).replace(/[^A-Z0-9]/g, ""), state: up(o.state, 2).replace(/[^A-Z]/g, "") });
+  if (b.kind === "license") {
+    const x = { name: up(o.name), dl: up(o.dl, 20).replace(/\s/g, ""), dlState: up(o.dlState, 2), dob: String(o.dob || "").slice(0, 10), street: up(o.street), csz: up(o.csz) };
+    return ajson({ license: x.name || x.dl ? x : null });
+  }
+  const x = { company: up(o.company), policy: up(o.policy, 40), phone: String(o.phone || "").slice(0, 30), insured: up(o.insured), expires: String(o.expires || "").slice(0, 20),
+    year: up(o.year, 4), make: up(o.make, 30), model: up(o.model, 30), vin: up(o.vin, 17).replace(/[^A-Z0-9]/g, "") };
+  return ajson({ insurance: x.company || x.policy ? x : null });
+}
+async function accVin(url) {
+  const v = (url.searchParams.get("v") || "").toUpperCase().replace(/[^A-HJ-NPR-Z0-9]/g, "");
+  if (v.length !== 17) return ajson({ error: "bad vin" }, 400);
+  const r = await fetch("https://vpic.nhtsa.dot.gov/api/vehicles/DecodeVinValues/" + v + "?format=json", { cf: { cacheTtl: 86400 } });
+  const x = ((await r.json()).Results || [])[0] || {};
+  return ajson({ year: x.ModelYear || "", make: (x.Make || "").toUpperCase(), model: (x.Model || "").toUpperCase() });
+}
+async function accWhere(url) {
+  const lat = parseFloat(url.searchParams.get("lat")), lon = parseFloat(url.searchParams.get("lon"));
+  if (!isFinite(lat) || !isFinite(lon)) return ajson({ error: "bad coordinates" }, 400);
+  const r = await fetch("https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1&lat=" + lat.toFixed(6) + "&lon=" + lon.toFixed(6),
+    { headers: { "user-agent": "DearFamilyToolbox/1.0 (+https://tools.southbayca.org)", "accept-language": "en" } });
+  const a = (await r.json()).address || {};
+  const road = a.road || a.pedestrian || a.highway || "", city = a.city || a.town || a.village || a.suburb || "";
+  return ajson({ address: [[a.house_number, road].filter(Boolean).join(" "), city].filter(Boolean).join(", ") });
+}
+function clip(v, n) { return String(v == null ? "" : v).slice(0, n || 200); }
+function cleanParty(p) {
+  p = p || {};
+  const o = (x, keys) => Object.fromEntries(keys.map((k) => [k, clip((x || {})[k], 120)]));
+  return { role: ["driver", "witness", "passenger"].includes(p.role) ? p.role : "driver",
+    ...o(p, ["name", "dl", "dlState", "dob", "street", "csz", "phone", "email"]), note: clip(p.note, 2000), ownerDiff: !!p.ownerDiff,
+    owner: o(p.owner, ["name", "street", "csz", "phone"]), veh: o(p.veh, ["vin", "year", "make", "model", "color", "plate", "plateState"]),
+    ins: o(p.ins, ["co", "policy", "phone", "insured", "exp"]) };
+}
+async function accShare(request, env) {
+  if (!env.ACC) return ajson({ error: "Sharing isn't set up yet." }, 503);
+  const len = +request.headers.get("content-length") || 0;
+  if (len > 24e6) return ajson({ error: "That's too much to upload. Remove a few photos." }, 413);
+  const b = await request.json().catch(() => null);
+  if (!b || !Array.isArray(b.parties) || b.parties.length > 12) return ajson({ error: "Bad request" }, 400);
+  const photos = (Array.isArray(b.photos) ? b.photos : []).slice(0, 20).filter((p) => typeof p === "string" && p.length < 3e6 && /^[A-Za-z0-9+/=]+$/.test(p));
+  let id = b.id, old = null;
+  if (id) {
+    if (!/^[A-Za-z0-9_-]{22}$/.test(id)) return ajson({ error: "Bad request" }, 400);
+    old = await env.ACC.get("x:" + id, "json");
+    if (!old || old.del !== (await sha(String(b.del || "")))) id = null, old = null;
+  }
+  if (!id && await limited(request, env, "share", 40)) return ajson({ error: "Too many shares today from this connection." }, 429);
+  const del = id ? String(b.del) : rid(24);
+  id = id || rid(16);
+  const exp = Date.now() + ACC_TTL * 1000;
+  const rec = { v: 1, del: await sha(del), exp, made: old ? old.made : Date.now(), updated: Date.now(),
+    when: clip(b.when, 20), where: clip(b.where, 300), report: clip(b.report, 120), notes: clip(b.notes, 4000), parties: b.parties.map(cleanParty), photos: photos.length };
+  await Promise.all(photos.map((p, i) => env.ACC.put("x:" + id + ":p" + i, Uint8Array.from(atob(p), (c) => c.charCodeAt(0)), { expirationTtl: ACC_TTL })));
+  if (old) for (let i = photos.length; i < old.photos; i++) await env.ACC.delete("x:" + id + ":p" + i);
+  await env.ACC.put("x:" + id, JSON.stringify(rec), { expirationTtl: ACC_TTL });
+  return ajson({ id, del, exp });
+}
+async function accDelete(request, env) {
+  const b = await request.json().catch(() => ({}));
+  if (!env.ACC || !/^[A-Za-z0-9_-]{22}$/.test(b.id || "")) return ajson({ ok: true });
+  const rec = await env.ACC.get("x:" + b.id, "json");
+  if (rec && rec.del === (await sha(String(b.del || "")))) {
+    for (let i = 0; i < rec.photos; i++) await env.ACC.delete("x:" + b.id + ":p" + i);
+    await env.ACC.delete("x:" + b.id);
+  }
+  return ajson({ ok: true });
+}
+const esc = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+function viewPage(id, r, nonce) {
+  const ROLE = { driver: "Driver", witness: "Witness", passenger: "Passenger" };
+  const row = (k, v) => (v ? "<tr><th>" + esc(k) + "</th><td>" + esc(v) + "</td></tr>" : "");
+  const tel = (v) => (v ? '<a href="tel:' + esc(String(v).replace(/[^\d+]/g, "")) + '">' + esc(v) + "</a>" : "");
+  const rowH = (k, h) => (h ? "<tr><th>" + esc(k) + "</th><td>" + h + "</td></tr>" : "");
+  const when = r.when ? new Date(r.when + "Z").toLocaleString("en-US", { timeZone: "UTC", dateStyle: "full", timeStyle: "short" }) : "";
+  let h = '<h1>Accident information exchange</h1><p class="sub">Shared from the Dear Family Toolbox. Available until ' + esc(new Date(r.exp).toLocaleDateString("en-US", { timeZone: "America/Los_Angeles", dateStyle: "long" })) + '. Save or print a copy now.</p>';
+  h += '<div class="bar"><button type="button" id="pr">Save as PDF / Print</button></div>';
+  h += '<section><h2>Incident</h2><table>' + row("When", when) + row("Where", r.where) + row("Police report #", r.report) + row("Notes", r.notes) + "</table></section>";
+  r.parties.forEach((p, i) => {
+    h += "<section><h2>" + (i + 1) + ". " + esc(ROLE[p.role]) + (p.name ? ": " + esc(p.name) : "") + "</h2><table>";
+    h += row("Name", p.name) + rowH("Phone", tel(p.phone)) + rowH("Email", p.email ? '<a href="mailto:' + esc(p.email) + '">' + esc(p.email) + "</a>" : "") + row("Address", [p.street, p.csz].filter(Boolean).join(", "))
+      + row("Driver license", [p.dl, p.dlState].filter(Boolean).join(" ")) + row("Date of birth", p.dob);
+    if (p.role === "driver") {
+      const v = p.veh, n = p.ins;
+      h += row("Vehicle", [v.year, v.make, v.model, v.color].filter(Boolean).join(" ")) + row("Plate", [v.plate, v.plateState].filter(Boolean).join(" ")) + row("VIN", v.vin)
+        + row("Insurance", n.co) + row("Policy #", n.policy) + rowH("Claims phone", tel(n.phone)) + row("Named insured", n.insured) + row("Policy expires", n.exp);
+      if (p.ownerDiff) h += row("Registered owner", p.owner.name) + row("Owner address", [p.owner.street, p.owner.csz].filter(Boolean).join(", ")) + rowH("Owner phone", tel(p.owner.phone));
+    }
+    h += row("Notes", p.note) + "</table></section>";
+  });
+  if (r.photos) {
+    h += '<section><h2>Photos (' + r.photos + ')</h2><div class="ph">';
+    for (let i = 0; i < r.photos; i++) h += '<a href="/x/' + id + "/p/" + i + '" target="_blank" rel="noopener"><img src="/x/' + id + "/p/" + i + '" alt="Photo ' + (i + 1) + '" loading="lazy"></a>';
+    h += "</div><p class=\"sub\">Tap a photo to open it full size, then save it.</p></section>";
+  }
+  return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Accident information exchange</title>'
+    + '<style nonce="' + nonce + '">:root{color-scheme:light dark;--bg:#f4f6f9;--card:#fff;--ink:#111827;--mut:#5b6472;--line:#e3e7ee;--acc:#1d4ed8}'
+    + "@media (prefers-color-scheme:dark){:root{--bg:#0f172a;--card:#16213a;--ink:#e8edf6;--mut:#9aa6ba;--line:#26324c;--acc:#7aa2ff}}"
+    + "body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,sans-serif}main{max-width:760px;margin:0 auto;padding:20px 16px 40px}"
+    + "h1{font-size:1.5rem;margin:0 0 4px}.sub{color:var(--mut);font-size:.9rem;margin:0 0 12px}section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:14px 0;break-inside:avoid}"
+    + "h2{font-size:1.1rem;margin:0 0 8px}table{width:100%;border-collapse:collapse}th{text-align:left;color:var(--mut);font-weight:600;width:38%;padding:5px 8px 5px 0;vertical-align:top;font-size:.9rem}td{padding:5px 0;word-break:break-word}tr+tr th,tr+tr td{border-top:1px solid var(--line)}"
+    + "a{color:var(--acc)}.ph{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.ph img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;display:block}"
+    + "button{font:600 15px system-ui;border:0;border-radius:10px;padding:11px 16px;background:var(--acc);color:#fff}@media print{.bar{display:none}body{background:#fff;color:#000}section{border-color:#bbb}.ph{grid-template-columns:repeat(2,1fr)}}</style>"
+    + "</head><body><main>" + h + "</main><script nonce=\"" + nonce + "\">document.getElementById('pr').addEventListener('click',function(){window.print()});</script></body></html>";
+}
+async function accView(request, env, pathname) {
+  const m = pathname.match(/^\/x\/([A-Za-z0-9_-]{22})(?:\/p\/(\d{1,2}))?$/);
+  const gone = () => new Response('<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Not found</title><p>This accident exchange has expired or was deleted.</p>', { status: 404, headers: { ...COMMON, "content-type": "text/html; charset=utf-8" } });
+  if (!m || !env.ACC) return gone();
+  if (m[2] != null) {
+    const img = await env.ACC.get("x:" + m[1] + ":p" + m[2], "arrayBuffer");
+    if (!img) return new Response("Not found", { status: 404 });
+    return new Response(img, { headers: { ...COMMON, "content-type": "image/jpeg", "cache-control": "private, max-age=3600" } });
+  }
+  const r = await env.ACC.get("x:" + m[1], "json");
+  if (!r) return gone();
+  const nonce = rid(16);
+  return new Response(viewPage(m[1], r, nonce), { headers: { ...COMMON, "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex",
+    "content-security-policy": "default-src 'none'; script-src 'nonce-" + nonce + "'; style-src 'nonce-" + nonce + "'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" } });
+}
+
 const COMMON = {
   "x-content-type-options": "nosniff",
   "referrer-policy": "no-referrer",
@@ -215,6 +382,23 @@ export default {
       const area = a === "Citywide" ? "" : LAPD_AREAS.find((x) => x === a);
       if (area === undefined) return new Response("Bad request", { status: 400 });
       return cachedJson(request, ctx, "crime/" + (area || "all"), 21600, () => crimeFor(area));
+    }
+
+    if (pathname.startsWith("/api/acc/")) {
+      const o = request.headers.get("origin");
+      if (o && o !== url.origin) return ajson({ error: "forbidden" }, 403);
+      try {
+        if (pathname === "/api/acc/read" && request.method === "POST") return await accRead(request, env);
+        if (pathname === "/api/acc/share" && request.method === "POST") return await accShare(request, env);
+        if (pathname === "/api/acc/delete" && request.method === "POST") return await accDelete(request, env);
+        if (pathname === "/api/acc/vin") return await accVin(url);
+        if (pathname === "/api/acc/where") return await accWhere(url);
+      } catch (e) { return ajson({ error: "Something went wrong. Try again." }, 502); }
+      return ajson({ error: "not found" }, 404);
+    }
+    if (pathname.startsWith("/x/")) return accView(request, env, pathname);
+    if (pathname === "/zxing.js") {
+      return new Response(ZXING, { headers: { ...COMMON, "content-type": "application/javascript; charset=utf-8", "cache-control": "public, max-age=604800" } });
     }
 
     if (pathname === "/manifest.webmanifest") {
@@ -242,10 +426,10 @@ export default {
         "cache-control": "no-cache",
         "content-security-policy":
           `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; ` +
-          "img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self'; " +
+          "img-src 'self' blob: data:; manifest-src 'self'; worker-src 'self'; connect-src 'self'; " +
           "base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
         "x-frame-options": "DENY",
-        "permissions-policy": "camera=(), microphone=(), geolocation=()",
+        "permissions-policy": "camera=(self), microphone=(), geolocation=(self)",
       },
     });
   },

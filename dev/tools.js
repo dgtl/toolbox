@@ -29,7 +29,8 @@
     tape:      ["Tape Measure", "Feet, inches and fractions."],
     time:      ["Time Math", "Hours and minutes, the way a timecard works."],
     date:      ["Date Math", "Days between dates, and deadlines."],
-    news:      ["News Feed", "Sports, politics, around town and crime."]
+    news:      ["News Feed", "Sports, politics, around town and crime."],
+    accident:  ["Accident Exchange", "Swap driver, vehicle and insurance info with one QR code."]
   };
   var PG_HOST = location.hostname.indexOf("pg.") === 0;
   function route() {
