@@ -523,7 +523,17 @@ export default {
     crypto.getRandomValues(nonceBytes);
     const nonce = btoa(String.fromCharCode(...nonceBytes));
 
-    return new Response(PAGE.replace("__QRLIB__", () => QRLIB).replace("__WORDS__", () => WORDS).replaceAll("__NONCE__", nonce), {
+    let html = PAGE.replace("__QRLIB__", () => QRLIB).replace("__WORDS__", () => WORDS).replaceAll("__NONCE__", nonce);
+    if (pathname.startsWith("/j/")) {
+      // An accident exchange link, opened by anyone who scans the QR: a plain web page, not an installable app.
+      // No manifest, no home-screen app tags, no offline service worker, so phones don't offer to install it.
+      html = html.replace('<link rel="manifest" href="/manifest.webmanifest">', "")
+        .replace(/<meta name="(apple-mobile-web-app-capable|mobile-web-app-capable|apple-mobile-web-app-status-bar-style|apple-mobile-web-app-title)"[^>]*>/g, "")
+        .replace('<link rel="apple-touch-icon" href="/apple-touch-icon.png">', "")
+        .replace("<title>Dear Family Toolbox</title>", "<title>Accident information exchange</title>")
+        .replace('navigator.serviceWorker.register("/sw.js")', "Promise.resolve()");
+    }
+    return new Response(html, {
       headers: {
         ...COMMON,
         "content-type": "text/html; charset=utf-8",
