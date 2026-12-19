@@ -222,6 +222,9 @@ export default {
 
     if (pathname === "/api/news-debug") { // per-source counts, for troubleshooting feeds
       const qs = CRIME_Q.concat(LOCAL_Q), out = {};
+      for (const u of [GN("Torrance"), BING("Torrance police"), "https://www.dailybreeze.com/feed/"]) {
+        try { const r = await fetch(u, { headers: { "user-agent": "Mozilla/5.0 (DearFamilyToolbox news reader)" } }); out[u] = r.status + " " + (await r.text()).slice(0, 300); } catch (e) { out[u] = String(e); }
+      }
       await Promise.all(qs.map(async (q) => { const g = await getFeed(GN(q + " when:10d")); out[q] = g.length + " | " + g.slice(0, 3).map((i) => i.t).join(" || "); }));
       await Promise.all(LOCAL_FEEDS.map(async ([n, u]) => { out[n] = (await getFeed(u, n)).length; }));
       return new Response(JSON.stringify(out, null, 1), { headers: { ...COMMON, "content-type": "application/json" } });
