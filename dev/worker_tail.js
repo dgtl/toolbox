@@ -197,8 +197,11 @@ async function cachedJson(request, ctx, key, ttl, make) {
 }
 
 // ---------- Accident Exchange ----------
-// Photo reading goes to Gemini (secret GEMINI_API_KEY). Shared copies live in KV (binding ACC) for 30 days.
-const ACC_TTL = 30 * 86400;
+// One exchange per collision. The toolbox user starts it and shows a QR (/j/<id>); everyone scans it and
+// fills in their own info on their own phone. Data in D1 (binding ACCDB), photos in KV (binding ACC).
+// When the host closes it, the record locks; later additions are append-only addendums. Kept 90 days.
+// Photo reading goes to Gemini (secret GEMINI_API_KEY).
+const ACC_TTL = 90 * 86400;
 const ajson = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...COMMON, "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 const rid = (n) => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(n)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 async function sha(s) { return [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, "0")).join(""); }
@@ -216,6 +219,8 @@ const READS = {
     S(["name", "dl", "dlState", "dob", "street", "csz"])],
   insurance: ["Read this auto insurance ID card. Give the insurance company, policy number, the claims or customer phone number, the named insured, the expiration date, and the vehicle's year, make, model and VIN if shown. Exactly as printed; empty strings for anything not shown.",
     S(["company", "policy", "phone", "insured", "expires", "year", "make", "model", "vin"])],
+  registration: ["Read this vehicle registration card. Give the license plate (letters and digits only), its two-letter state, the VIN, vehicle year, make and model, the registered owner's name, the owner's street address and city/state/ZIP as one line, and the expiration date. Exactly as printed; empty strings for anything not shown.",
+    S(["plate", "state", "vin", "year", "make", "model", "owner", "street", "csz", "expires"])],
   plate: ["Read the vehicle license plate in this photo. Give the characters exactly as on the plate (letters and digits only, no spaces) and the two-letter state code printed on it if you can tell. Empty strings if no plate is readable.",
     S(["plate", "state"])],
   vin: ["Read the vehicle identification number (VIN) in this photo: 17 capital letters and digits (never I, O or Q), on a dashboard plate, door-jamb sticker, title, registration or insurance card. Give it exactly as printed, no spaces; most likely first. Empty list if none. Also give box: where the VIN is in the image, as [ymin, xmin, ymax, xmax] scaled 0 to 1000 (empty if none).",
@@ -242,6 +247,11 @@ async function accRead(request, env) {
     return ajson({ vins, box });
   }
   if (b.kind === "plate") return ajson({ plate: up(o.plate, 8).replace(/[^A-Z0-9]/g, ""), state: up(o.state, 2).replace(/[^A-Z]/g, "") });
+  if (b.kind === "registration") {
+    const x = { plate: up(o.plate, 8).replace(/[^A-Z0-9]/g, ""), state: up(o.state, 2).replace(/[^A-Z]/g, ""), vin: up(o.vin, 17).replace(/[^A-Z0-9]/g, ""), year: up(o.year, 4), make: up(o.make, 30), model: up(o.model, 30),
+      owner: up(o.owner), street: up(o.street), csz: up(o.csz), expires: String(o.expires || "").slice(0, 20) };
+    return ajson({ registration: x.plate || x.vin || x.owner ? x : null });
+  }
   if (b.kind === "license") {
     const x = { name: up(o.name), dl: up(o.dl, 20).replace(/\s/g, ""), dlState: up(o.dlState, 2), dob: String(o.dob || "").slice(0, 10), street: up(o.street), csz: up(o.csz) };
     return ajson({ license: x.name || x.dl ? x : null });
@@ -270,96 +280,193 @@ function clip(v, n) { return String(v == null ? "" : v).slice(0, n || 200); }
 function cleanParty(p) {
   p = p || {};
   const o = (x, keys) => Object.fromEntries(keys.map((k) => [k, clip((x || {})[k], 120)]));
-  return { role: ["driver", "witness", "passenger"].includes(p.role) ? p.role : "driver",
-    ...o(p, ["name", "dl", "dlState", "dob", "street", "csz", "phone", "email"]), note: clip(p.note, 2000), ownerDiff: !!p.ownerDiff,
-    owner: o(p.owner, ["name", "street", "csz", "phone"]), veh: o(p.veh, ["vin", "year", "make", "model", "color", "plate", "plateState"]),
-    ins: o(p.ins, ["co", "policy", "phone", "insured", "exp"]) };
+  return { role: ["driver", "passenger", "witness"].includes(p.role) ? p.role : "driver",
+    ...o(p, ["name", "dl", "dlState", "dob", "street", "csz", "phone", "email"]),
+    own: p.own === "self" || p.own === "other" ? p.own : "",
+    owner: o(p.owner, ["name", "street", "csz", "phone"]), veh: o(p.veh, ["vin", "year", "make", "model", "color", "plate", "plateState", "regExp"]),
+    ins: o(p.ins, ["co", "policy", "phone", "exp"]) };
 }
-async function accShare(request, env) {
-  if (!env.ACC) return ajson({ error: "Sharing isn't set up yet." }, 503);
-  const len = +request.headers.get("content-length") || 0;
-  if (len > 24e6) return ajson({ error: "That's too much to upload. Remove a few photos." }, 413);
-  const b = await request.json().catch(() => null);
-  if (!b || !Array.isArray(b.parties) || b.parties.length > 12) return ajson({ error: "Bad request" }, 400);
-  const photos = (Array.isArray(b.photos) ? b.photos : []).slice(0, 20).filter((p) => typeof p === "string" && p.length < 3e6 && /^[A-Za-z0-9+/=]+$/.test(p));
-  let id = b.id, old = null;
-  if (id) {
-    if (!/^[A-Za-z0-9_-]{22}$/.test(id)) return ajson({ error: "Bad request" }, 400);
-    old = await env.ACC.get("x:" + id, "json");
-    if (!old || old.del !== (await sha(String(b.del || "")))) id = null, old = null;
+// What California requires drivers to exchange (Vehicle Code 16025): name, address, license number,
+// registration (plate), insurance company and policy number, and the owner's name and address.
+function missing(p) {
+  const m = [];
+  if (!p.name) m.push("name");
+  if (p.role === "driver") {
+    if (!p.street || !p.csz) m.push("address");
+    if (!p.dl) m.push("license number");
+    if (!p.veh.plate) m.push("plate");
+    if (!p.ins.co) m.push("insurance company");
+    if (!p.ins.policy) m.push("policy number");
+    if (!p.own) m.push("who owns the vehicle");
+    if (p.own === "other" && (!p.owner.name || !p.owner.street || !p.owner.csz)) m.push("owner's name and address");
+  } else if (!p.phone && !p.street) m.push("phone or address");
+  return m;
+}
+let dbReady = false;
+async function db(env) {
+  if (!env.ACCDB) throw new Error("not set up");
+  if (!dbReady) {
+    await env.ACCDB.batch([
+      env.ACCDB.prepare("CREATE TABLE IF NOT EXISTS cases (id TEXT PRIMARY KEY, key_hash TEXT NOT NULL, host_pid TEXT NOT NULL, created INTEGER NOT NULL, exp INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'open', closed_at INTEGER, when_at TEXT, where_txt TEXT, report TEXT)"),
+      env.ACCDB.prepare("CREATE TABLE IF NOT EXISTS parts (case_id TEXT NOT NULL, pid TEXT NOT NULL, secret_hash TEXT NOT NULL, joined INTEGER NOT NULL, updated INTEGER NOT NULL, done INTEGER NOT NULL DEFAULT 0, data TEXT, PRIMARY KEY (case_id, pid))"),
+      env.ACCDB.prepare("CREATE TABLE IF NOT EXISTS photos (case_id TEXT NOT NULL, k TEXT NOT NULL, pid TEXT NOT NULL, at INTEGER NOT NULL, add_id INTEGER, removed INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (case_id, k))"),
+      env.ACCDB.prepare("CREATE TABLE IF NOT EXISTS packets (case_id TEXT PRIMARY KEY, data TEXT NOT NULL)"),
+      env.ACCDB.prepare("CREATE TABLE IF NOT EXISTS addenda (id INTEGER PRIMARY KEY AUTOINCREMENT, case_id TEXT NOT NULL, pid TEXT NOT NULL, name TEXT, at INTEGER NOT NULL, ins TEXT, photos TEXT)"),
+    ]);
+    dbReady = true;
   }
-  if (!id && await limited(request, env, "share", 40)) return ajson({ error: "Too many shares today from this connection." }, 429);
-  const del = id ? String(b.del) : rid(24);
-  id = id || rid(16);
-  const exp = Date.now() + ACC_TTL * 1000;
-  const rec = { v: 1, del: await sha(del), exp, made: old ? old.made : Date.now(), updated: Date.now(),
-    when: clip(b.when, 20), where: clip(b.where, 300), report: clip(b.report, 120), notes: clip(b.notes, 4000), parties: b.parties.map(cleanParty), photos: photos.length };
-  await Promise.all(photos.map((p, i) => env.ACC.put("x:" + id + ":p" + i, Uint8Array.from(atob(p), (c) => c.charCodeAt(0)), { expirationTtl: ACC_TTL })));
-  if (old) for (let i = photos.length; i < old.photos; i++) await env.ACC.delete("x:" + id + ":p" + i);
-  await env.ACC.put("x:" + id, JSON.stringify(rec), { expirationTtl: ACC_TTL });
-  return ajson({ id, del, exp });
+  return env.ACCDB;
 }
-async function accDelete(request, env) {
-  const b = await request.json().catch(() => ({}));
-  if (!env.ACC || !/^[A-Za-z0-9_-]{22}$/.test(b.id || "")) return ajson({ ok: true });
-  const rec = await env.ACC.get("x:" + b.id, "json");
-  if (rec && rec.del === (await sha(String(b.del || "")))) {
-    for (let i = 0; i < rec.photos; i++) await env.ACC.delete("x:" + b.id + ":p" + i);
-    await env.ACC.delete("x:" + b.id);
+const okId = (x) => /^[A-Za-z0-9_-]{16,32}$/.test(String(x || ""));
+async function getCase(D, id) {
+  if (!okId(id)) return null;
+  const c = await D.prepare("SELECT * FROM cases WHERE id = ? AND exp > ?").bind(id, Date.now()).first();
+  return c || null;
+}
+async function getPart(D, c, pid, secret) {
+  if (!c || !okId(pid)) return null;
+  const p = await D.prepare("SELECT * FROM parts WHERE case_id = ? AND pid = ?").bind(c.id, pid).first();
+  return p && p.secret_hash === (await sha(String(secret || ""))) ? p : null;
+}
+const b64img = (p) => typeof p === "string" && p.length > 100 && p.length < 3e6 && /^[A-Za-z0-9+/=]+$/.test(p);
+async function putImg(env, caseId, b64) {
+  const k = rid(12);
+  await env.ACC.put("i:" + caseId + ":" + k, Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0)), { expirationTtl: ACC_TTL + 86400 });
+  return k;
+}
+async function buildPacket(D, c) {
+  const parts = (await D.prepare("SELECT pid, data, done, updated FROM parts WHERE case_id = ? ORDER BY joined").bind(c.id).all()).results || [];
+  const ph = (await D.prepare("SELECT k, pid, at FROM photos WHERE case_id = ? AND add_id IS NULL AND removed = 0 ORDER BY at").bind(c.id).all()).results || [];
+  const people = [];
+  for (const r of parts) {
+    const p = r.data ? JSON.parse(r.data) : null;
+    const photos = ph.filter((x) => x.pid === r.pid).map((x) => x.k);
+    if (!p || (!p.name && !photos.length)) continue; // scanned the code but never filled anything in
+    people.push({ pid: r.pid, done: !!r.done, party: p, photos });
   }
-  return ajson({ ok: true });
+  return { id: c.id, when: c.when_at, where: c.where_txt, report: c.report, created: c.created, closed: c.closed_at, exp: c.exp, people };
 }
-const esc = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-function viewPage(id, r, nonce) {
-  const ROLE = { driver: "Driver", witness: "Witness", passenger: "Passenger" };
-  const row = (k, v) => (v ? "<tr><th>" + esc(k) + "</th><td>" + esc(v) + "</td></tr>" : "");
-  const tel = (v) => (v ? '<a href="tel:' + esc(String(v).replace(/[^\d+]/g, "")) + '">' + esc(v) + "</a>" : "");
-  const rowH = (k, h) => (h ? "<tr><th>" + esc(k) + "</th><td>" + h + "</td></tr>" : "");
-  const when = r.when ? new Date(r.when + "Z").toLocaleString("en-US", { timeZone: "UTC", dateStyle: "full", timeStyle: "short" }) : "";
-  let h = '<h1>Accident information exchange</h1><p class="sub">Shared from the Dear Family Toolbox. Available until ' + esc(new Date(r.exp).toLocaleDateString("en-US", { timeZone: "America/Los_Angeles", dateStyle: "long" })) + '. Save or print a copy now.</p>';
-  h += '<div class="bar"><button type="button" id="pr">Save as PDF / Print</button></div>';
-  h += '<section><h2>Incident</h2><table>' + row("When", when) + row("Where", r.where) + row("Police report #", r.report) + row("Notes", r.notes) + "</table></section>";
-  r.parties.forEach((p, i) => {
-    h += "<section><h2>" + (i + 1) + ". " + esc(ROLE[p.role]) + (p.name ? ": " + esc(p.name) : "") + "</h2><table>";
-    h += row("Name", p.name) + rowH("Phone", tel(p.phone)) + rowH("Email", p.email ? '<a href="mailto:' + esc(p.email) + '">' + esc(p.email) + "</a>" : "") + row("Address", [p.street, p.csz].filter(Boolean).join(", "))
-      + row("Driver license", [p.dl, p.dlState].filter(Boolean).join(" ")) + row("Date of birth", p.dob);
-    if (p.role === "driver") {
-      const v = p.veh, n = p.ins;
-      h += row("Vehicle", [v.year, v.make, v.model, v.color].filter(Boolean).join(" ")) + row("Plate", [v.plate, v.plateState].filter(Boolean).join(" ")) + row("VIN", v.vin)
-        + row("Insurance", n.co) + row("Policy #", n.policy) + rowH("Claims phone", tel(n.phone)) + row("Named insured", n.insured) + row("Policy expires", n.exp);
-      if (p.ownerDiff) h += row("Registered owner", p.owner.name) + row("Owner address", [p.owner.street, p.owner.csz].filter(Boolean).join(", ")) + rowH("Owner phone", tel(p.owner.phone));
+async function accCase(request, env, url, pathname) {
+  const D = await db(env);
+  const post = request.method === "POST";
+  const b = post ? await request.json().catch(() => ({})) : {};
+  const q = (k) => (post ? b[k] : url.searchParams.get(k));
+  const now = Date.now();
+  const r = pathname.slice("/api/acc/".length);
+
+  if (r === "start" && post) { // the toolbox user starts an exchange
+    if (await limited(request, env, "start", 30)) return ajson({ error: "Too many new exchanges today from this connection." }, 429);
+    const id = rid(12), key = rid(24), pid = rid(12), secret = rid(24);
+    await D.batch([
+      D.prepare("DELETE FROM parts WHERE case_id IN (SELECT id FROM cases WHERE exp < ?)").bind(now),
+      D.prepare("DELETE FROM photos WHERE case_id IN (SELECT id FROM cases WHERE exp < ?)").bind(now),
+      D.prepare("DELETE FROM packets WHERE case_id IN (SELECT id FROM cases WHERE exp < ?)").bind(now),
+      D.prepare("DELETE FROM addenda WHERE case_id IN (SELECT id FROM cases WHERE exp < ?)").bind(now),
+      D.prepare("DELETE FROM cases WHERE exp < ?").bind(now),
+      D.prepare("INSERT INTO cases (id, key_hash, host_pid, created, exp, when_at, where_txt, report) VALUES (?, ?, ?, ?, ?, ?, ?, '')").bind(id, await sha(key), pid, now, now + ACC_TTL * 1000, clip(b.when, 20), clip(b.where, 300)),
+      D.prepare("INSERT INTO parts (case_id, pid, secret_hash, joined, updated) VALUES (?, ?, ?, ?, ?)").bind(id, pid, await sha(secret), now, now),
+    ]);
+    return ajson({ id, key, pid, secret });
+  }
+  const c = await getCase(D, q("id"));
+  if (!c) return ajson({ gone: true, error: "This exchange has expired or doesn't exist." }, 404);
+  const isHost = !!q("key") && c.key_hash === (await sha(String(q("key"))));
+
+  if (r === "join" && post) { // someone scanned the QR
+    if (c.status !== "open") return ajson({ closed: true });
+    const n = await D.prepare("SELECT count(*) AS n FROM parts WHERE case_id = ?").bind(c.id).first();
+    if (n.n >= 60) return ajson({ error: "This exchange is full." }, 429);
+    if (await limited(request, env, "join", 60)) return ajson({ error: "Too many joins today from this connection." }, 429);
+    const pid = rid(12), secret = rid(24);
+    await D.prepare("INSERT INTO parts (case_id, pid, secret_hash, joined, updated) VALUES (?, ?, ?, ?, ?)").bind(c.id, pid, await sha(secret), now, now).run();
+    return ajson({ pid, secret });
+  }
+  if (r === "info") { // the case's state, plus this phone's own entry
+    const p = await getPart(D, c, q("pid"), q("secret"));
+    const host = await D.prepare("SELECT data FROM parts WHERE case_id = ? AND pid = ?").bind(c.id, c.host_pid).first();
+    const hostName = host && host.data ? JSON.parse(host.data).name || "" : "";
+    const out = { status: c.status, exp: c.exp, hostName, isHost, when: c.when_at, where: c.where_txt, report: c.report };
+    if (p) {
+      out.me = { pid: p.pid, done: !!p.done, party: p.data ? JSON.parse(p.data) : null };
+      out.me.photos = ((await D.prepare("SELECT k FROM photos WHERE case_id = ? AND pid = ? AND add_id IS NULL AND removed = 0 ORDER BY at").bind(c.id, p.pid).all()).results || []).map((x) => x.k);
     }
-    h += row("Notes", p.note) + "</table></section>";
-  });
-  if (r.photos) {
-    h += '<section><h2>Photos (' + r.photos + ')</h2><div class="ph">';
-    for (let i = 0; i < r.photos; i++) h += '<a href="/x/' + id + "/p/" + i + '" target="_blank" rel="noopener"><img src="/x/' + id + "/p/" + i + '" alt="Photo ' + (i + 1) + '" loading="lazy"></a>';
-    h += "</div><p class=\"sub\">Tap a photo to open it full size, then save it.</p></section>";
+    if (isHost) { // the roster: who's in, who's done (names only)
+      const rows = (await D.prepare("SELECT pid, done, data, updated FROM parts WHERE case_id = ? ORDER BY joined").bind(c.id).all()).results || [];
+      out.roster = rows.map((x) => { const d = x.data ? JSON.parse(x.data) : {}; return { pid: x.pid, name: d.name || "", role: d.role || "", done: !!x.done, updated: x.updated, me: x.pid === c.host_pid }; });
+    }
+    return ajson(out);
   }
-  return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Accident information exchange</title>'
-    + '<style nonce="' + nonce + '">:root{color-scheme:light dark;--bg:#f4f6f9;--card:#fff;--ink:#111827;--mut:#5b6472;--line:#e3e7ee;--acc:#1d4ed8}'
-    + "@media (prefers-color-scheme:dark){:root{--bg:#0f172a;--card:#16213a;--ink:#e8edf6;--mut:#9aa6ba;--line:#26324c;--acc:#7aa2ff}}"
-    + "body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,sans-serif}main{max-width:760px;margin:0 auto;padding:20px 16px 40px}"
-    + "h1{font-size:1.5rem;margin:0 0 4px}.sub{color:var(--mut);font-size:.9rem;margin:0 0 12px}section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:14px 0;break-inside:avoid}"
-    + "h2{font-size:1.1rem;margin:0 0 8px}table{width:100%;border-collapse:collapse}th{text-align:left;color:var(--mut);font-weight:600;width:38%;padding:5px 8px 5px 0;vertical-align:top;font-size:.9rem}td{padding:5px 0;word-break:break-word}tr+tr th,tr+tr td{border-top:1px solid var(--line)}"
-    + "a{color:var(--acc)}.ph{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.ph img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;display:block}"
-    + "button{font:600 15px system-ui;border:0;border-radius:10px;padding:11px 16px;background:var(--acc);color:#fff}@media print{.bar{display:none}body{background:#fff;color:#000}section{border-color:#bbb}.ph{grid-template-columns:repeat(2,1fr)}}</style>"
-    + "</head><body><main>" + h + "</main><script nonce=\"" + nonce + "\">document.getElementById('pr').addEventListener('click',function(){window.print()});</script></body></html>";
-}
-async function accView(request, env, pathname) {
-  const m = pathname.match(/^\/x\/([A-Za-z0-9_-]{22})(?:\/p\/(\d{1,2}))?$/);
-  const gone = () => new Response('<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Not found</title><p>This accident exchange has expired or was deleted.</p>', { status: 404, headers: { ...COMMON, "content-type": "text/html; charset=utf-8" } });
-  if (!m || !env.ACC) return gone();
-  if (m[2] != null) {
-    const img = await env.ACC.get("x:" + m[1] + ":p" + m[2], "arrayBuffer");
+  if (r === "packet") {
+    if (c.status !== "closed") return ajson({ open: true });
+    const pk = await D.prepare("SELECT data FROM packets WHERE case_id = ?").bind(c.id).first();
+    const add = (await D.prepare("SELECT id, pid, name, at, ins, photos FROM addenda WHERE case_id = ? ORDER BY id").bind(c.id).all()).results || [];
+    return ajson({ packet: JSON.parse(pk.data), addenda: add.map((a) => ({ id: a.id, pid: a.pid, name: a.name, at: a.at, ins: a.ins ? JSON.parse(a.ins) : null, photos: a.photos ? JSON.parse(a.photos) : [] })) });
+  }
+  if (r === "img") {
+    const k = q("k");
+    if (!/^[A-Za-z0-9_-]{16}$/.test(String(k || ""))) return new Response("Not found", { status: 404 });
+    const img = await env.ACC.get("i:" + c.id + ":" + k, "arrayBuffer");
     if (!img) return new Response("Not found", { status: 404 });
-    return new Response(img, { headers: { ...COMMON, "content-type": "image/jpeg", "cache-control": "private, max-age=3600" } });
+    return new Response(img, { headers: { ...COMMON, "content-type": "image/jpeg", "cache-control": "private, max-age=86400" } });
   }
-  const r = await env.ACC.get("x:" + m[1], "json");
-  if (!r) return gone();
-  const nonce = rid(16);
-  return new Response(viewPage(m[1], r, nonce), { headers: { ...COMMON, "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex",
-    "content-security-policy": "default-src 'none'; script-src 'nonce-" + nonce + "'; style-src 'nonce-" + nonce + "'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" } });
+  if (!post) return ajson({ error: "not found" }, 404);
+
+  if (r === "incident") { // host: when / where / report number
+    if (!isHost) return ajson({ error: "forbidden" }, 403);
+    if (c.status !== "open") return ajson({ error: "This exchange is closed." }, 409);
+    await D.prepare("UPDATE cases SET when_at = ?, where_txt = ?, report = ? WHERE id = ?").bind(clip(b.when, 20), clip(b.where, 300), clip(b.report, 60), c.id).run();
+    return ajson({ ok: true });
+  }
+  if (r === "close") { // host: lock it and build the packet
+    if (!isHost) return ajson({ error: "forbidden" }, 403);
+    if (c.status === "open") {
+      c.status = "closed"; c.closed_at = now;
+      const pk = await buildPacket(D, c);
+      await D.batch([
+        D.prepare("UPDATE cases SET status = 'closed', closed_at = ? WHERE id = ? AND status = 'open'").bind(now, c.id),
+        D.prepare("INSERT OR IGNORE INTO packets (case_id, data) VALUES (?, ?)").bind(c.id, JSON.stringify(pk)),
+      ]);
+    }
+    return ajson({ ok: true });
+  }
+  const p = await getPart(D, c, b.pid, b.secret);
+  if (!p) return ajson({ error: "This phone isn't part of this exchange. Scan the code again." }, 403);
+
+  if (r === "save") { // a person's own info, saved as they go
+    if (c.status !== "open") return ajson({ error: "This exchange is closed. You can add an addendum instead.", closed: true }, 409);
+    const party = cleanParty(b.party), want = !!b.done, miss = want ? missing(party) : [];
+    if (miss.length) return ajson({ error: "Still needed: " + miss.join(", ") + ".", missing: miss }, 400);
+    await D.prepare("UPDATE parts SET data = ?, done = ?, updated = ? WHERE case_id = ? AND pid = ?").bind(JSON.stringify(party), want ? 1 : 0, now, c.id, p.pid).run();
+    return ajson({ ok: true, done: want });
+  }
+  if (r === "photo") { // add one photo to your entry (while open)
+    if (c.status !== "open") return ajson({ error: "This exchange is closed. Add photos as an addendum.", closed: true }, 409);
+    if (!b64img(b.image)) return ajson({ error: "Bad photo" }, 400);
+    const n = await D.prepare("SELECT count(*) AS n FROM photos WHERE case_id = ? AND pid = ? AND add_id IS NULL AND removed = 0").bind(c.id, p.pid).first();
+    if (n.n >= 20) return ajson({ error: "That's the limit of 20 photos." }, 429);
+    const k = await putImg(env, c.id, b.image);
+    await D.prepare("INSERT INTO photos (case_id, k, pid, at) VALUES (?, ?, ?, ?)").bind(c.id, k, p.pid, now).run();
+    return ajson({ k });
+  }
+  if (r === "unphoto") { // take a photo back out (only before the exchange is closed)
+    if (c.status !== "open") return ajson({ error: "This exchange is closed. Nothing can be removed.", closed: true }, 409);
+    await D.prepare("UPDATE photos SET removed = 1 WHERE case_id = ? AND pid = ? AND k = ? AND add_id IS NULL").bind(c.id, p.pid, String(b.k || "")).run();
+    return ajson({ ok: true });
+  }
+  if (r === "addendum") { // after closing: updated insurance and more photos, stamped, never changed
+    if (c.status !== "closed") return ajson({ error: "Not closed yet. Just update your info." }, 409);
+    if (await limited(request, env, "addendum", 30)) return ajson({ error: "Too many addendums today from this connection." }, 429);
+    const ins = b.ins ? Object.fromEntries(["co", "policy", "phone", "exp"].map((k) => [k, clip(b.ins[k], 120)])) : null;
+    const hasIns = ins && Object.values(ins).some(Boolean);
+    const imgs = (Array.isArray(b.photos) ? b.photos : []).slice(0, 10).filter(b64img);
+    if (!hasIns && !imgs.length) return ajson({ error: "Add updated insurance or a photo first." }, 400);
+    const keys = [];
+    for (const im of imgs) keys.push(await putImg(env, c.id, im));
+    const name = p.data ? JSON.parse(p.data).name || "" : "";
+    await D.prepare("INSERT INTO addenda (case_id, pid, name, at, ins, photos) VALUES (?, ?, ?, ?, ?, ?)").bind(c.id, p.pid, name, now, hasIns ? JSON.stringify(ins) : null, JSON.stringify(keys)).run();
+    return ajson({ ok: true });
+  }
+  return ajson({ error: "not found" }, 404);
 }
 
 const COMMON = {
@@ -389,14 +496,11 @@ export default {
       if (o && o !== url.origin) return ajson({ error: "forbidden" }, 403);
       try {
         if (pathname === "/api/acc/read" && request.method === "POST") return await accRead(request, env);
-        if (pathname === "/api/acc/share" && request.method === "POST") return await accShare(request, env);
-        if (pathname === "/api/acc/delete" && request.method === "POST") return await accDelete(request, env);
         if (pathname === "/api/acc/vin") return await accVin(url);
         if (pathname === "/api/acc/where") return await accWhere(url);
+        return await accCase(request, env, url, pathname);
       } catch (e) { return ajson({ error: "Something went wrong. Try again." }, 502); }
-      return ajson({ error: "not found" }, 404);
     }
-    if (pathname.startsWith("/x/")) return accView(request, env, pathname);
     if (pathname === "/zxing.js") {
       return new Response(ZXING, { headers: { ...COMMON, "content-type": "application/javascript; charset=utf-8", "cache-control": "public, max-age=604800" } });
     }
@@ -410,7 +514,7 @@ export default {
     if (ICONS[pathname]) {
       return new Response(b64ToBytes(ICONS[pathname]), { headers: { ...COMMON, "content-type": "image/png", "cache-control": "public, max-age=604800" } });
     }
-    if (pathname !== "/" && pathname !== "/index.html") {
+    if (pathname !== "/" && pathname !== "/index.html" && !/^\/j\/[A-Za-z0-9_-]{16}$/.test(pathname)) {
       return new Response("Not found", { status: 404 });
     }
 

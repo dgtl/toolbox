@@ -35,6 +35,7 @@
   var PG_HOST = location.hostname.indexOf("pg.") === 0;
   function route() {
     var v = location.hash.replace(/^#\/?/, "") || (PG_HOST ? "passwords" : "home");
+    if (/^\/j\//.test(location.pathname)) v = "accident"; // someone opened an accident exchange link
     if (!VIEWS[v]) v = "home";
     Object.keys(VIEWS).forEach(function (k) { $("v-" + k).classList.toggle("hidden", k !== v); });
     $("title").textContent = VIEWS[v][0];
@@ -46,7 +47,7 @@
     window.scrollTo(0, 0);
   }
   window.addEventListener("hashchange", route);
-  $("back").addEventListener("click", function () { location.hash = "#/"; });
+  $("back").addEventListener("click", function () { if (/^\/j\//.test(location.pathname)) location.href = "/#/accident"; else location.hash = "#/"; });
   $("tape-home").addEventListener("click", function () { location.hash = "#/"; });
   Array.prototype.forEach.call(document.querySelectorAll(".tile"), function (t) {
     t.addEventListener("click", function () { if (window.tbTilesBusy && window.tbTilesBusy()) return; location.hash = "#/" + t.getAttribute("data-go"); });

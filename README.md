@@ -33,9 +33,15 @@ git commit -am "..." && git push
 Cloudflare Workers Builds deploys `main` automatically (`wrangler.jsonc`, Worker name `toolbox`).
 
 ## Accident Exchange
-- License (PDF417) and VIN barcodes are read on the phone (`dev/scanner.js`, ported from PoliceDoc; ZXing served at `/zxing.js`).
-- Insurance cards are read on the phone with Tesseract (`public/lib`, same files as PoliceDoc; served as static assets), Gemini only as a backup.
-- Photos of a license front, plate or printed VIN go to Gemini via `POST /api/acc/read` (secret `GEMINI_API_KEY`, optional `GEMINI_MODEL`).
-- The draft (with photos) stays on the phone in IndexedDB. Sharing uploads it to KV (`ACC` binding) for 30 days;
-  everyone scans the QR to open `/x/<id>` (read-only, printable). The phone that shared it can update or delete it.
+One exchange per collision. The toolbox user taps Start and shows one QR code (`/j/<id>`). Everyone scans it and
+fills in their own info on their own phone (saved to the server as they go); the starter only sees a short roster
+(who's in, who's done) plus where/when. Required for drivers (CA VC 16025): name, address, license #, plate,
+insurance company and policy #, and who owns the vehicle (owner's name and address if someone else).
+Closing it out locks everything into a packet; the same link then shows the packet to everyone (review + PDF made
+on the phone with pdf-lib, photos two to a page with who added them). After that, people can only add addendums
+(updated insurance, up to 10 photos), stamped with name and time. Nothing is deleted. Kept 90 days.
+- Data: D1 `toolbox-accident` (binding `ACCDB`; tables cases, parts, photos, packets, addenda). Photos: KV (binding `ACC`).
+- License (PDF417) and VIN barcodes are read on the phone (`dev/scanner.js`, ported from PoliceDoc; ZXing at `/zxing.js`).
+- Insurance cards are read on the phone with Tesseract (`public/lib`, same files as PoliceDoc), Gemini as a backup.
+- Registration card, plate, printed VIN and license-front photos go to Gemini via `POST /api/acc/read` (secret `GEMINI_API_KEY`, optional `GEMINI_MODEL`).
 - `/api/acc/vin` decodes year/make/model from NHTSA; `/api/acc/where` turns GPS into a street address (OpenStreetMap).

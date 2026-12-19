@@ -239,6 +239,22 @@ css_new = r'''
   #acc-qr { width:min(80vw,340px); background:#fff; padding:8px; border-radius:12px; } #acc-qr svg { display:block; width:100%; }
   .aurl { color:#fff; font-size:.85rem; word-break:break-all; text-align:center; }
   .aqh { color:#ddd; font-size:.9rem; text-align:center; max-width:340px; }
+  .af.miss input, .ag.miss .aseg button { border-color:#ef4444; box-shadow:0 0 0 2px rgba(239,68,68,.35); }
+  .af.miss span, .ag.miss h3 { color:#ef4444; }
+  .aseg { display:flex; gap:8px; } .aseg button { flex:1; min-height:44px; } .aseg button.on { background:var(--acc); color:var(--on); }
+  .abig.warn { background:#b91c1c; color:#fff; margin-top:14px; }
+  .abtn2 { width:100%; min-height:44px; margin-top:8px; }
+  .adone { border-color:#16a34a; } .adone h2 { color:#16a34a; } .adone button { min-height:42px; }
+  .aroster { margin:12px 0; border-top:1px solid var(--line); }
+  .arsum { font-weight:700; font-size:.9rem; padding:8px 0 4px; }
+  .arow3 { display:flex; justify-content:space-between; gap:8px; padding:7px 0; border-bottom:1px solid var(--line); font-size:.9rem; }
+  .arow3 b.ok { color:#16a34a; } .arow3 b.wait { color:var(--mut); font-weight:600; }
+  .arow2 { display:block; padding:10px 0; border-top:1px solid var(--line); color:var(--acc); text-decoration:none; font-weight:600; }
+  .atbl { width:100%; border-collapse:collapse; font-size:.9rem; margin-top:4px; }
+  .atbl th { text-align:left; color:var(--mut); font-weight:600; width:40%; padding:5px 8px 5px 0; vertical-align:top; font-size:.8rem; }
+  .atbl td { padding:5px 0; word-break:break-word; } .atbl tr + tr th, .atbl tr + tr td { border-top:1px solid var(--line); }
+  .ah3 { font-size:.8rem; text-transform:uppercase; letter-spacing:.06em; color:var(--mut); margin:12px 0 6px; }
+  .aadd2 { border-top:1px solid var(--line); padding:10px 0; } .aadd2 > b { display:block; margin-bottom:6px; font-size:.9rem; }
   .abusy { position:fixed; inset:0; background:rgba(0,0,0,.55); display:none; align-items:center; justify-content:center; z-index:30; }
   .abusy.show { display:flex; } .abusy div { background:var(--card); color:var(--fg); padding:16px 22px; border-radius:12px; font-weight:600; }
 
@@ -320,26 +336,8 @@ body = '''<body>
   </section>
 
   <section id="v-accident" class="hidden">
-    <div class="ablock">
-      <h2>What happened</h2>
-      <div class="agf">
-        <label class="af"><span>Date and time</span><input type="datetime-local" id="acc-when"></label>
-        <label class="af"><span>Police report #</span><input type="text" id="acc-report"></label>
-      </div>
-      <div class="arow"><label class="af"><span>Location</span><input type="text" id="acc-where" placeholder="Street and cross street"></label><button type="button" class="sec" id="acc-gps">Use GPS</button></div>
-      <label class="af wide"><span>Notes</span><textarea id="acc-notes" placeholder="What happened, road and weather, injuries"></textarea></label>
-    </div>
-    <div id="acc-parties"></div>
-    <div class="aadd"><button type="button" class="sec" id="acc-add-drv">+ Add driver</button><button type="button" class="sec" id="acc-add-wit">+ Add witness</button></div>
-    <div class="ablock">
-      <h2>Photos <span class="ahint" id="acc-pcount"></span></h2>
-      <div class="agrid" id="acc-photos"></div>
-      <p class="ahint">Tap a square to take a picture or pick from your photos. Tap a photo to see it or remove it.</p>
-    </div>
-    <button type="button" class="abig" id="acc-share">Share: make the QR code</button>
-    <p class="ahint" id="acc-sh-note"></p>
-    <div class="aadd"><button type="button" class="sec hidden" id="acc-sh-del">Delete shared copy</button><button type="button" class="sec" id="acc-new">Start new</button></div>
-    <div class="hint">License and VIN barcodes are read on your phone. Insurance cards are read on your phone too. Photos of a plate or printed VIN are read by Google Gemini.</div>
+    <div id="acc"></div>
+    <div class="hint">License and VIN barcodes and insurance cards are read on the phone. Photos of a registration card, plate or printed VIN are read by Google Gemini.</div>
   </section>
 
   <footer>tools.southbayca.org</footer>
@@ -354,7 +352,7 @@ body = '''<body>
   <div class="qrhint">Scan with the other device's camera to copy. Tap anywhere to close.</div></div>
 </div>
 <div class="amodal" id="acc-pv"><img id="acc-pv-img" alt="Photo"><div class="abts"><button type="button" class="sec" id="acc-pv-del">Remove</button><button type="button" id="acc-pv-close">Close</button></div></div>
-<div class="amodal" id="acc-qrm" role="dialog" aria-label="Share QR code"><div id="acc-qr"></div><div class="aurl" id="acc-qr-url"></div><div class="aqh">Have each person point their phone camera at this code. They get every driver's info and all the photos.</div><div class="abts"><button type="button" class="sec" id="acc-qr-send">Text or email the link</button><button type="button" id="acc-qr-close">Done</button></div></div>
+<div class="amodal" id="acc-qrm" role="dialog" aria-label="Share QR code"><div id="acc-qr"></div><div class="aurl" id="acc-qr-url"></div><div class="aqh" id="acc-qr-h"></div><div class="abts"><button type="button" class="sec" id="acc-qr-send">Text or email the link</button><button type="button" id="acc-qr-close">Done</button></div></div>
 <div class="abusy" id="acc-busy"><div id="acc-busy-t">Reading...</div></div>
 <script nonce="__NONCE__">__QRLIB__</script>
 <script nonce="__NONCE__">var WORDS = "__WORDS__".split(" ");</script>

@@ -6,6 +6,9 @@
   // On-phone text reading (Tesseract) for insurance cards, same files as PoliceDoc
   "assets": { "directory": "./public" },
   "compatibility_date": "2026-12-01",
+  "d1_databases": [
+    { "binding": "ACCDB", "database_name": "toolbox-accident", "database_id": "ac68b8f1-4820-40be-a54a-bac27f08fa5f" }
+  ],
   "kv_namespaces": [
     { "binding": "ACC", "id": "6b72bcea091c4e1793f030cd89041a05" }
   ],
