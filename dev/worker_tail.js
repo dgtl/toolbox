@@ -56,7 +56,7 @@ const ICONS = {
 
 // ---------- News Feed (server fetches public RSS + LA City open data; nothing about the viewer is stored) ----------
 const GN = (q) => "https://news.google.com/rss/search?q=" + encodeURIComponent(q) + "&hl=en-US&gl=US&ceid=US:en";
-const BING = (q) => "https://www.bing.com/news/search?format=rss&q=" + encodeURIComponent(q);
+const BING = (q, days) => "https://www.bing.com/news/search?format=rss&count=30&q=" + encodeURIComponent(q) + (days ? "&qft=" + encodeURIComponent('interval="' + (days <= 1 ? 4 : days <= 7 ? 7 : 8) + '"') : "");
 const TEAMS = {
   chargers: ["Chargers", '"Los Angeles Chargers"'], rams: ["Rams", '"Los Angeles Rams"'], dodgers: ["Dodgers", '"Dodgers"'],
   lakers: ["Lakers", '"Lakers"'], kings: ["Kings", '"LA Kings" OR "Los Angeles Kings"'], clippers: ["Clippers", '"Clippers"'],
@@ -71,7 +71,7 @@ const POLITICS = [ // left to right, each tried directly then through Google New
 const PLACES = ["Lawndale", "Hawthorne", "Torrance", "Redondo Beach", "Gardena", "Manhattan Beach", "Hermosa Beach", "Lennox", "El Segundo",
   "Inglewood", "Harbor Gateway", "Palos Verdes", "Lomita", "Carson", "San Pedro", "South Bay"];
 const PLACE_RE = new RegExp("\\b(" + PLACES.join("|") + ")\\b", "i");
-const LOCAL_FEEDS = [["Daily Breeze", "https://www.dailybreeze.com/feed/"], ["Easy Reader", "https://easyreadernews.com/feed/"]];
+const LOCAL_FEEDS = [["Easy Reader", "https://easyreadernews.com/feed/"]];
 const LOCAL_Q = ['"Lawndale" Los Angeles', '"Torrance" OR "Redondo Beach" OR "Hermosa Beach" OR "Manhattan Beach"', '"Hawthorne" OR "Gardena" OR "El Segundo" California', '"South Bay" Los Angeles'];
 const CRIME_WORDS = "(police OR sheriff OR deputies OR arrested OR shooting OR stabbing OR robbery OR burglary OR crash OR suspect)";
 const CRIME_Q = ['"Lawndale" OR "Lennox" ' + CRIME_WORDS, '"Torrance" OR "Redondo Beach" OR "Hermosa Beach" ' + CRIME_WORDS,
@@ -103,10 +103,11 @@ async function getFeed(url, src) {
     return parseRss(await r.text(), src);
   } catch (e) { return []; }
 }
-async function search(q, days) { // Google News, Bing if Google comes back empty
-  let items = await getFeed(GN(q + " when:" + days + "d"));
-  if (!items.length) items = await getFeed(BING(q));
-  return items;
+async function search(q, days) { // Bing News (Google blocks Cloudflare), Google as a backup
+  let items = await getFeed(BING(q, days));
+  if (!items.length) items = await getFeed(GN(q + " when:" + days + "d"));
+  const since = Date.now() - (days + 1) * 864e5;
+  return items.filter((i) => !i.ts || i.ts > since);
 }
 function tidy(items, max) {
   const seen = new Set(), out = [];
@@ -205,15 +206,6 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url), { pathname } = url;
 
-    if (pathname === "/api/news-debug") { // per-source counts, for troubleshooting feeds
-      const qs = CRIME_Q.concat(LOCAL_Q), out = {};
-      for (const u of [GN("Torrance"), BING("Torrance police"), "https://www.dailybreeze.com/feed/"]) {
-        try { const r = await fetch(u, { headers: { "user-agent": "Mozilla/5.0 (DearFamilyToolbox news reader)" } }); out[u] = r.status + " " + (await r.text()).slice(0, 300); } catch (e) { out[u] = String(e); }
-      }
-      await Promise.all(qs.map(async (q) => { const g = await getFeed(GN(q + " when:10d")); out[q] = g.length + " | " + g.slice(0, 3).map((i) => i.t).join(" || "); }));
-      await Promise.all(LOCAL_FEEDS.map(async ([n, u]) => { out[n] = (await getFeed(u, n)).length; }));
-      return new Response(JSON.stringify(out, null, 1), { headers: { ...COMMON, "content-type": "application/json" } });
-    }
     if (pathname === "/api/news") {
       const tab = url.searchParams.get("tab") || "", sub = url.searchParams.get("sub") || "all";
       if (!/^(sports|politics|local|crime)$/.test(tab) || !/^[a-z]{1,12}$/.test(sub)) return new Response("Bad request", { status: 400 });

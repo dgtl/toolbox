@@ -10,7 +10,7 @@ News Feed (sports, politics, around town, crime headlines + LAPD crime trends).
 Touch and hold any tile to rearrange the home screen (order saved per device in localStorage `tb-order`).
 
 ## News Feed
-- `/api/news?tab=sports|politics|local|crime[&sub=team]` — the Worker reads public RSS (Google News search, Bing fallback;
+- `/api/news?tab=sports|politics|local|crime[&sub=team]` — the Worker reads public RSS (Bing News search, Google fallback (Google blocks Cloudflare);
   politics from NPR, Politico, The Hill, Fox News, Washington Examiner, interleaved). Cached 15 min.
 - `/api/crime?area=<LAPD division>|Citywide` — monthly counts from LAPD NIBRS open data
   (data.lacity.org `k7nn-b2ep`), grouped into 9 categories by NIBRS code. Cached 6 hr.
