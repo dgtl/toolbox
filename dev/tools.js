@@ -77,10 +77,10 @@
     function show(final) {
       exprEl.textContent = expr ? pretty(expr) : "\u00a0";
       subEl.innerHTML = "";
-      if (o.onShow) o.onShow(expr);
-      if (!expr.trim()) { resEl.textContent = o.empty; resEl.className = "cres dim"; return; }
+      if (!expr.trim()) { if (o.onShow) o.onShow(expr); resEl.textContent = o.empty; resEl.className = "cres dim"; return; }
       var r;
       try { r = o.evaluate(expr); } catch (e) { r = { error: e.message || "Check the entry" }; }
+      if (o.onShow) o.onShow(expr, r);
       if (r.error) {
         resEl.textContent = final ? r.error : (resEl.dataset.last || o.empty);
         resEl.className = "cres " + (final ? "bad" : "dim");
@@ -275,10 +275,11 @@
     var m = Math.round(f * 64), g2 = gcd(m, 64); return "≈ " + m / g2 + "/" + 64 / g2;
   }
   var rulV = 0;
-  function rulerAt(e) {
-    var term = String(e || "").split(/\s[+−×÷→]\s/).pop().trim().replace(/^[−-]\s*/, "");
-    if (!term) rulV = 0;
-    else { try { rulV = Math.abs(tapeTerm(term).v); } catch (x) { /* half-typed: keep the last spot */ } }
+  function rulerAt(e, r) {
+    // the locator always sits on the answer shown on the display (same rounding);
+    // while an entry is half-typed it holds its last spot, and C sends it back to 0
+    if (!String(e || "").trim()) rulV = 0;
+    else if (r && r.raw && r.raw.d === 1) rulV = Math.round(Math.abs(r.raw.v) * prec) / prec;
     var v = Math.round(rulV * 1e6) / 1e6, whole = Math.floor(v), f = v - whole;
     var pct = 2 + f * 96;
     rMk.style.left = pct + "%";
@@ -318,7 +319,7 @@
       ]],
       ["tape-ops", [[["+", "+", "op"], ["−", "−", "op"], ["×", "×", "op"], ["÷", "÷", "op"], ["=", "=", "eq"]]]]
     ],
-    onShow: function (e) { rulerAt(e); },
+    onShow: function (e, r) { rulerAt(e, r); },
     recall: function (m) { return m.d === 1 ? fmtFtIn(m.v, prec).c : String(+m.v.toFixed(6)); },
     recallLabel: function (m) { return m.d === 1 ? fmtFtIn(m.v, prec).s : nice(m.v, 4); },
     evaluate: function (s) {
