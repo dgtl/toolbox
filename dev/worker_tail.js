@@ -19,7 +19,7 @@ const MANIFEST = JSON.stringify({
 // Service worker: network-first for the page, cache fallback so it works offline.
 const SW = `
 const CACHE = "${VERSION}";
-const ASSETS = ["/", "/morse", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png", "/apple-touch-icon.png"];
+const ASSETS = ["/", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png", "/apple-touch-icon.png"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
 });
@@ -32,9 +32,8 @@ self.addEventListener("fetch", e => {
   if (req.method !== "GET" || new URL(req.url).origin !== self.location.origin) return;
   if (req.mode === "navigate") {
     e.respondWith(fetch(req).then(r => {
-      const key = new URL(req.url).pathname === "/morse" ? "/morse" : "/";
-      const copy = r.clone(); caches.open(CACHE).then(c => c.put(key, copy)); return r;
-    }).catch(() => caches.match(new URL(req.url).pathname === "/morse" ? "/morse" : "/")));
+      const copy = r.clone(); caches.open(CACHE).then(c => c.put("/", copy)); return r;
+    }).catch(() => caches.match("/")));
     return;
   }
   e.respondWith(caches.match(req).then(hit => hit || fetch(req)));
@@ -72,23 +71,6 @@ export default {
     }
     if (ICONS[pathname]) {
       return new Response(b64ToBytes(ICONS[pathname]), { headers: { ...COMMON, "content-type": "image/png", "cache-control": "public, max-age=604800" } });
-    }
-    if (pathname === "/morse" || pathname === "/morse/") {
-      const n = new Uint8Array(16); crypto.getRandomValues(n);
-      const nonce = btoa(String.fromCharCode(...n));
-      return new Response(MORSE.replaceAll("__NONCE__", nonce), {
-        headers: {
-          ...COMMON,
-          "content-type": "text/html; charset=utf-8",
-          "cache-control": "no-cache",
-          "content-security-policy":
-            `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; ` +
-            "img-src 'self'; media-src 'self' blob: mediastream:; connect-src 'self'; " +
-            "base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
-          "x-frame-options": "DENY",
-          "permissions-policy": "camera=(self), microphone=(), geolocation=(), screen-wake-lock=(self)",
-        },
-      });
     }
     if (pathname !== "/" && pathname !== "/index.html") {
       return new Response("Not found", { status: 404 });

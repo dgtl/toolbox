@@ -4,8 +4,7 @@ Family utility page at **https://tools.southbayca.org** (pg.southbayca.org opens
 A single Cloudflare Worker; everything runs in the browser and nothing is sent to or stored on the server.
 
 Tools: Passwords (complex / both / EZ remember, QR), Tape Measure (feet-inch-fraction math),
-Time Math (hh:mm, shift length across midnight), Date Math (days between, add days, weekdays only),
-Flash Morse at `/morse` (text by flashlight: reads Morse through the camera, sends with the flashlight or screen).
+Time Math (hh:mm, shift length across midnight), Date Math (days between, add days, weekdays only).
 
 ## Layout
 - `src/index.js` — the Worker Cloudflare deploys. **Generated — don't edit by hand.**
