@@ -12,6 +12,7 @@ ICONS = {
  'passwords': '<rect x="6" y="11" width="12" height="9" rx="2"/><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/>',
  'tape': '<rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7 7v4M11 7v3M15 7v4M19 7v3"/>',
  'time': '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+ 'news': '<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M7 9h10M7 12.5h10M7 16h6"/>',
  'date': '<rect x="4" y="5.5" width="16" height="14.5" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>',
 }
 def tile(k, name, line):
@@ -152,6 +153,55 @@ css_new = r'''
   .dres { font-size:1.35rem; font-weight:700; margin-top:6px; }
   .dsub { color:var(--mut); font-size:.82rem; margin-top:4px; line-height:1.45; }
   .dn { min-width:3.2em; text-align:center; font-size:1.2rem; }
+
+  /* ---- Tile rearranging (touch and hold, wiggle, drag) ---- */
+  .tile { -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; position:relative; }
+  @keyframes wig { 0% { rotate:-1.6deg; } 50% { rotate:1.6deg; } 100% { rotate:-1.6deg; } }
+  body.jiggle .tile { animation:wig .32s ease-in-out infinite; touch-action:none; cursor:grab; }
+  body.jiggle .tile.drag { animation:none; rotate:0deg; scale:1.06; z-index:5; box-shadow:0 12px 28px var(--shadow); pointer-events:none; cursor:grabbing; opacity:.95; }
+  body.jiggle .thold { visibility:hidden; }
+  .tbar { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:0 0 12px; font-size:.85rem; color:var(--mut); }
+  .tbar button { height:34px; }
+  @media (prefers-reduced-motion:reduce) { body.jiggle .tile { animation:none; outline:2px dashed var(--acc); outline-offset:2px; } }
+
+  /* ---- News Feed ---- */
+  .ntabs { flex-wrap:nowrap; overflow-x:auto; }
+  .ntabs button { flex:1 0 auto; }
+  #n-sub { flex-wrap:nowrap; overflow-x:auto; margin-top:-4px; padding-bottom:2px; }
+  #n-sub button { flex:none; height:30px; font-size:.8rem; padding:0 10px; }
+  .nhead { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:4px 0 10px; }
+  .nhead h2 { margin:0; font-size:1rem; }
+  .nhead select { height:34px; max-width:55%; background:var(--field); color:var(--fg); border:1px solid var(--line); border-radius:8px; padding:0 8px; font:inherit; font-size:.85rem; }
+  #n-hhead { margin-top:18px; }
+  .nitem { display:block; text-align:left; padding:11px 2px; border-bottom:1px solid var(--line); color:var(--fg); text-decoration:none; }
+  .nitem:last-child { border-bottom:0; }
+  .nitem:active { opacity:.6; }
+  .nt { font-size:.95rem; font-weight:600; line-height:1.35; }
+  .nm { font-size:.75rem; color:var(--mut); margin-top:3px; }
+  .nload { color:var(--mut); font-size:.9rem; padding:14px 2px; }
+  .nload.bad { color:var(--bad); }
+  .nfoot { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:12px; }
+  .nfoot .hint { margin:0; }
+  .nfoot button { height:34px; flex:none; }
+  .nbig { display:flex; align-items:center; gap:12px; margin-bottom:6px; }
+  .nbn { font-size:2rem; font-weight:800; line-height:1; }
+  .nbs { font-size:.8rem; color:var(--mut); }
+  .chgs { display:flex; flex-wrap:wrap; gap:4px 10px; margin-top:3px; }
+  .chg { font-size:.74rem; font-weight:600; color:var(--mut); white-space:nowrap; }
+  .chg.up { color:var(--bad); } .chg.down { color:var(--ok); }
+  .nchart { width:100%; height:auto; display:block; margin:6px 0 2px; }
+  .ngrid { stroke:var(--line); stroke-width:1; }
+  .nbar { fill:var(--acc); opacity:.45; } .nbar.last { opacity:1; }
+  .nly { stroke:var(--fg); stroke-width:2; opacity:.55; }
+  .nax { fill:var(--mut); font-size:10px; text-anchor:middle; }
+  .nleg { font-size:.72rem; color:var(--mut); margin-bottom:10px; }
+  .crow { display:flex; align-items:center; gap:10px; padding:9px 0; border-top:1px solid var(--line); }
+  .cl { flex:1; min-width:0; }
+  .cn { font-size:.9rem; font-weight:600; }
+  .cv { width:3.2em; text-align:right; font-weight:700; font-size:1.05rem; }
+  .nspark { width:84px; height:28px; flex:none; }
+  .nsl { fill:none; stroke:var(--acc); stroke-width:2; stroke-linejoin:round; stroke-linecap:round; }
+  .nsd { fill:var(--acc); }
 '''
 
 body = '''<body>
@@ -165,12 +215,15 @@ body = '''<body>
   </div>
 
   <section id="v-home">
+    <div class="tbar hidden" id="tile-bar"><span>Drag the tiles into any order.</span><button type="button" id="tile-done">Done</button></div>
     <div class="tiles">
       %s
       %s
       %s
       %s
+      %s
     </div>
+    <div class="hint thold">Touch and hold a tile to rearrange.</div>
   </section>
 
   <section id="v-passwords" class="hidden">
@@ -211,6 +264,18 @@ body = '''<body>
     </div>
   </section>
 
+  <section id="v-news" class="hidden">
+    <div class="chips ntabs" id="n-tabs"></div>
+    <div class="chips" id="n-sub"></div>
+    <div id="n-crime" class="hidden">
+      <div class="nhead"><h2>Crime trends</h2><select id="n-area" aria-label="LAPD area"></select></div>
+      <div id="n-trend"></div>
+    </div>
+    <div class="nhead hidden" id="n-hhead"><h2>Crime headlines, South Bay</h2></div>
+    <div id="n-list"></div>
+    <div class="nfoot"><span class="hint" id="n-note"></span><button type="button" class="sec" id="n-refresh">Refresh</button></div>
+  </section>
+
   <footer>tools.southbayca.org</footer>
 </div>
 <div class="themes" id="themes">
@@ -228,10 +293,16 @@ body = '''<body>
 <script nonce="__NONCE__">
 %s
 </script>
+<script nonce="__NONCE__">
+%s
+</script>
+<script nonce="__NONCE__">
+%s
+</script>
 </body>
 </html>''' % (tile('passwords','Passwords','Strong or easy to remember'), tile('tape','Tape Measure','Feet, inches and fractions'),
-              tile('time','Time Math','Add up hours and shifts'), tile('date','Date Math','Days between and deadlines'),
-              pw_markup, pw_script, open(D+'tools.js').read())
+              tile('time','Time Math','Add up hours and shifts'), tile('date','Date Math','Days between and deadlines'), tile('news','News Feed','Sports, politics, local and crime'),
+              pw_markup, pw_script, open(D+'tools.js').read(), open(D+'reorder.js').read(), open(D+'news.js').read())
 
 head = '''<!DOCTYPE html>
 <html lang="en">
@@ -264,7 +335,7 @@ tail = open(D+'worker_tail.js').read()
 tail = tail.replace('const VERSION = "pg-v14"', 'const VERSION = "tb-v%s"' % open(D+'VERSION').read().strip())
 tail = tail.replace('name: "Dear Family Password Generator"', 'name: "Dear Family Toolbox"')
 tail = tail.replace('short_name: "Passwords"', 'short_name: "Toolbox"')
-tail = tail.replace('description: "Generate strong passwords. Runs entirely on your device."', 'description: "Handy family tools: passwords, tape measure, time and date math."')
+tail = tail.replace('description: "Generate strong passwords. Runs entirely on your device."', 'description: "Handy family tools: passwords, tape measure, time and date math, news."')
 tail = re.sub(r'const ICON_(\d+) = "[^"]*";\n', '', tail)
 tail = tail.replace('return new Response(PAGE.replace("__QRLIB__", () => QRLIB).replace("__WORDS__", () => WORDS)',
                     'return new Response(PAGE.replace("__QRLIB__", () => QRLIB).replace("__WORDS__", () => WORDS)')

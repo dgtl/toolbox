@@ -28,7 +28,8 @@
     passwords: ["Password Generator", "Generated in your browser. Nothing is sent or saved."],
     tape:      ["Tape Measure", "Feet, inches and fractions."],
     time:      ["Time Math", "Hours and minutes, the way a timecard works."],
-    date:      ["Date Math", "Days between dates, and deadlines."]
+    date:      ["Date Math", "Days between dates, and deadlines."],
+    news:      ["News Feed", "Sports, politics, around town and crime."]
   };
   var PG_HOST = location.hostname.indexOf("pg.") === 0;
   function route() {
@@ -47,7 +48,7 @@
   $("back").addEventListener("click", function () { location.hash = "#/"; });
   $("tape-home").addEventListener("click", function () { location.hash = "#/"; });
   Array.prototype.forEach.call(document.querySelectorAll(".tile"), function (t) {
-    t.addEventListener("click", function () { location.hash = "#/" + t.getAttribute("data-go"); });
+    t.addEventListener("click", function () { if (window.tbTilesBusy && window.tbTilesBusy()) return; location.hash = "#/" + t.getAttribute("data-go"); });
   });
   route();
 
