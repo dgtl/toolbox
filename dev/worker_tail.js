@@ -205,6 +205,12 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url), { pathname } = url;
 
+    if (pathname === "/api/news-debug") { // per-source counts, for troubleshooting feeds
+      const qs = CRIME_Q.concat(LOCAL_Q), out = {};
+      await Promise.all(qs.map(async (q) => { const g = await getFeed(GN(q + " when:10d")); out[q] = g.length + " | " + g.slice(0, 3).map((i) => i.t).join(" || "); }));
+      await Promise.all(LOCAL_FEEDS.map(async ([n, u]) => { out[n] = (await getFeed(u, n)).length; }));
+      return new Response(JSON.stringify(out, null, 1), { headers: { ...COMMON, "content-type": "application/json" } });
+    }
     if (pathname === "/api/news") {
       const tab = url.searchParams.get("tab") || "", sub = url.searchParams.get("sub") || "all";
       if (!/^(sports|politics|local|crime)$/.test(tab) || !/^[a-z]{1,12}$/.test(sub)) return new Response("Bad request", { status: 400 });
