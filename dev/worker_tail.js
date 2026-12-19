@@ -72,10 +72,8 @@ const PLACES = ["Lawndale", "Hawthorne", "Torrance", "Redondo Beach", "Gardena",
   "Inglewood", "Harbor Gateway", "Palos Verdes", "Lomita", "Carson", "San Pedro", "South Bay"];
 const PLACE_RE = new RegExp("\\b(" + PLACES.join("|") + ")\\b", "i");
 const LOCAL_FEEDS = [["Easy Reader", "https://easyreadernews.com/feed/"]];
-const LOCAL_Q = ['"Lawndale" Los Angeles', '"Torrance" OR "Redondo Beach" OR "Hermosa Beach" OR "Manhattan Beach"', '"Hawthorne" OR "Gardena" OR "El Segundo" California', '"South Bay" Los Angeles'];
-const CRIME_WORDS = "(police OR sheriff OR deputies OR arrested OR shooting OR stabbing OR robbery OR burglary OR crash OR suspect)";
-const CRIME_Q = ['"Lawndale" OR "Lennox" ' + CRIME_WORDS, '"Torrance" OR "Redondo Beach" OR "Hermosa Beach" ' + CRIME_WORDS,
-  '"Hawthorne" OR "Gardena" OR "Inglewood" California ' + CRIME_WORDS];
+const LOCAL_Q = ["Lawndale California", "Torrance", "Redondo Beach", "Hawthorne California", "Gardena", "Manhattan Beach", "El Segundo", "Hermosa Beach"];
+const CRIME_Q = ["Lawndale sheriff", "Lennox sheriff", "Torrance police", "Hawthorne police California", "Gardena police", "Redondo Beach police", "Inglewood police", "Manhattan Beach police"];
 const CRIME_RE = /police|sheriff|deput|arrest|shoot|shot|stab|robber|burglar|theft|stolen|crash|suspect|killed|murder|homicide|chase|charged|carjack|assault|missing|investigat/i;
 
 function unent(s) {
