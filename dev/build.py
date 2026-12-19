@@ -255,6 +255,12 @@ css_new = r'''
   .atbl td { padding:5px 0; word-break:break-word; } .atbl tr + tr th, .atbl tr + tr td { border-top:1px solid var(--line); }
   .ah3 { font-size:.8rem; text-transform:uppercase; letter-spacing:.06em; color:var(--mut); margin:12px 0 6px; }
   .aadd2 { border-top:1px solid var(--line); padding:10px 0; } .aadd2 > b { display:block; margin-bottom:6px; font-size:.9rem; }
+  .apurge { border:1px solid #f59e0b; background:rgba(245,158,11,.10); border-radius:12px; padding:12px; margin-bottom:12px; text-align:center; }
+  .apl { font-size:.75rem; font-weight:700; text-transform:uppercase; letter-spacing:.08em; color:#b45309; }
+  .apt { font-size:1.6rem; font-weight:800; font-variant-numeric:tabular-nums; margin:2px 0 6px; }
+  .apw { font-size:.8rem; color:var(--mut); line-height:1.35; }
+  :root[data-theme="dark"] .apl { color:#fbbf24; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .apl { color:#fbbf24; } }
   .abusy { position:fixed; inset:0; background:rgba(0,0,0,.55); display:none; align-items:center; justify-content:center; z-index:30; }
   .abusy.show { display:flex; } .abusy div { background:var(--card); color:var(--fg); padding:16px 22px; border-radius:12px; font-weight:600; }
 

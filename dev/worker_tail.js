@@ -329,9 +329,9 @@ async function getPart(D, c, pid, secret) {
   return p && p.secret_hash === (await sha(String(secret || ""))) ? p : null;
 }
 const b64img = (p) => typeof p === "string" && p.length > 100 && p.length < 3e6 && /^[A-Za-z0-9+/=]+$/.test(p);
-async function putImg(env, caseId, b64) {
+async function putImg(env, c, b64) { // photos vanish on their own at the exchange's purge time
   const k = rid(12);
-  await env.ACC.put("i:" + caseId + ":" + k, Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0)), { expirationTtl: ACC_TTL + 86400 });
+  await env.ACC.put("i:" + c.id + ":" + k, Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0)), { expiration: Math.max(Math.ceil(c.exp / 1000), Math.ceil(Date.now() / 1000) + 120) });
   return k;
 }
 async function buildPacket(D, c) {
@@ -346,6 +346,18 @@ async function buildPacket(D, c) {
   }
   return { id: c.id, when: c.when_at, where: c.where_txt, report: c.report, created: c.created, closed: c.closed_at, exp: c.exp, people };
 }
+// Permanently delete exchanges past their purge date (runs hourly and whenever one is started).
+async function purge(env) {
+  if (!env.ACCDB) return;
+  const D = await db(env), now = Date.now();
+  await D.batch([
+    D.prepare("DELETE FROM parts WHERE case_id IN (SELECT id FROM cases WHERE exp < ?)").bind(now),
+    D.prepare("DELETE FROM photos WHERE case_id IN (SELECT id FROM cases WHERE exp < ?)").bind(now),
+    D.prepare("DELETE FROM packets WHERE case_id IN (SELECT id FROM cases WHERE exp < ?)").bind(now),
+    D.prepare("DELETE FROM addenda WHERE case_id IN (SELECT id FROM cases WHERE exp < ?)").bind(now),
+    D.prepare("DELETE FROM cases WHERE exp < ?").bind(now),
+  ]);
+}
 async function accCase(request, env, url, pathname) {
   const D = await db(env);
   const post = request.method === "POST";
@@ -357,12 +369,8 @@ async function accCase(request, env, url, pathname) {
   if (r === "start" && post) { // the toolbox user starts an exchange
     if (await limited(request, env, "start", 30)) return ajson({ error: "Too many new exchanges today from this connection." }, 429);
     const id = rid(12), key = rid(24), pid = rid(12), secret = rid(24);
+    await purge(env);
     await D.batch([
-      D.prepare("DELETE FROM parts WHERE case_id IN (SELECT id FROM cases WHERE exp < ?)").bind(now),
-      D.prepare("DELETE FROM photos WHERE case_id IN (SELECT id FROM cases WHERE exp < ?)").bind(now),
-      D.prepare("DELETE FROM packets WHERE case_id IN (SELECT id FROM cases WHERE exp < ?)").bind(now),
-      D.prepare("DELETE FROM addenda WHERE case_id IN (SELECT id FROM cases WHERE exp < ?)").bind(now),
-      D.prepare("DELETE FROM cases WHERE exp < ?").bind(now),
       D.prepare("INSERT INTO cases (id, key_hash, host_pid, created, exp, when_at, where_txt, report) VALUES (?, ?, ?, ?, ?, ?, ?, '')").bind(id, await sha(key), pid, now, now + ACC_TTL * 1000, clip(b.when, 20), clip(b.where, 300)),
       D.prepare("INSERT INTO parts (case_id, pid, secret_hash, joined, updated) VALUES (?, ?, ?, ?, ?)").bind(id, pid, await sha(secret), now, now),
     ]);
@@ -444,7 +452,7 @@ async function accCase(request, env, url, pathname) {
     if (!b64img(b.image)) return ajson({ error: "Bad photo" }, 400);
     const n = await D.prepare("SELECT count(*) AS n FROM photos WHERE case_id = ? AND pid = ? AND add_id IS NULL AND removed = 0").bind(c.id, p.pid).first();
     if (n.n >= 20) return ajson({ error: "That's the limit of 20 photos." }, 429);
-    const k = await putImg(env, c.id, b.image);
+    const k = await putImg(env, c, b.image);
     await D.prepare("INSERT INTO photos (case_id, k, pid, at) VALUES (?, ?, ?, ?)").bind(c.id, k, p.pid, now).run();
     return ajson({ k });
   }
@@ -461,7 +469,7 @@ async function accCase(request, env, url, pathname) {
     const imgs = (Array.isArray(b.photos) ? b.photos : []).slice(0, 10).filter(b64img);
     if (!hasIns && !imgs.length) return ajson({ error: "Add updated insurance or a photo first." }, 400);
     const keys = [];
-    for (const im of imgs) keys.push(await putImg(env, c.id, im));
+    for (const im of imgs) keys.push(await putImg(env, c, im));
     const name = p.data ? JSON.parse(p.data).name || "" : "";
     await D.prepare("INSERT INTO addenda (case_id, pid, name, at, ins, photos) VALUES (?, ?, ?, ?, ?, ?)").bind(c.id, p.pid, name, now, hasIns ? JSON.stringify(ins) : null, JSON.stringify(keys)).run();
     return ajson({ ok: true });
@@ -476,6 +484,7 @@ const COMMON = {
 };
 
 export default {
+  async scheduled(event, env, ctx) { ctx.waitUntil(purge(env)); },
   async fetch(request, env, ctx) {
     const url = new URL(request.url), { pathname } = url;
 

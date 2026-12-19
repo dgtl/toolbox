@@ -199,6 +199,24 @@
     busy(false);
   }
 
+  // ---------- purge countdown: shown to everyone on every exchange page ----------
+  function purgeDate(exp) { return new Date(exp).toLocaleString("en-US", { dateStyle: "full", timeStyle: "short" }); }
+  function left(exp) {
+    var ms = Math.max(0, exp - Date.now()), d = Math.floor(ms / 864e5), h = Math.floor(ms % 864e5 / 36e5), m = Math.floor(ms % 36e5 / 6e4), sec = Math.floor(ms % 6e4 / 1e3);
+    var pad = function (n) { return (n < 10 ? "0" : "") + n; };
+    return d + (d === 1 ? " day " : " days ") + pad(h) + ":" + pad(m) + ":" + pad(sec);
+  }
+  function countdown(exp) {
+    var b = el("div", "apurge"), t = el("div", "apt"), w = el("div", "apw");
+    b.appendChild(el("div", "apl", "Permanently deleted in"));
+    b.appendChild(t);
+    w.textContent = "On " + purgeDate(exp) + ", everything in this exchange (everyone's info, photos and addendums) is permanently deleted from the server and can't be recovered. Download the PDF to keep a copy.";
+    b.appendChild(w);
+    var tick = function () { t.textContent = exp > Date.now() ? left(exp) : "Deleted"; };
+    tick(); timers.push(setInterval(tick, 1000));
+    return b;
+  }
+
   // ---------- form pieces ----------
   var ROLES = { driver: "Driver", passenger: "Passenger", witness: "Witness" };
   function field(obj, path, label, opts, onInput) {
@@ -237,8 +255,8 @@
     var list = (ls("acc-list") || []).filter(function (x) { return Date.now() - x.at < 90 * 864e5; });
     if (list.length) {
       var h = el("div", "ablock"); h.appendChild(el("h2", null, "Your exchanges"));
-      list.forEach(function (x) { var a = el("a", "arow2", "Started " + fmtTs(x.at)); a.href = "/j/" + x.id; h.appendChild(a); });
-      h.appendChild(el("p", "ahint", "Each one stays available for 90 days."));
+      list.forEach(function (x) { var a = el("a", "arow2", "Started " + fmtTs(x.at) + " · deleted " + new Date(x.at + 90 * 864e5).toLocaleDateString("en-US", { dateStyle: "medium" })); a.href = "/j/" + x.id; h.appendChild(a); });
+      h.appendChild(el("p", "ahint", "Each one is permanently deleted 90 days after it was started."));
       root.appendChild(h);
     }
   }
@@ -263,6 +281,7 @@
       w.appendChild(el("p", "ahint", "Fill in your own info below. It saves as you go. Tap Done when you're finished. When it's closed out, the full packet with everyone's info shows up on this page."));
       root.appendChild(w);
     }
+    root.appendChild(countdown(INFO.exp));
     if (ME.done) {
       var d = el("div", "ablock adone");
       d.appendChild(el("h2", null, "You're done ✓"));
@@ -457,11 +476,12 @@
     var pk = PK.packet;
     var top = el("div", "ablock");
     top.appendChild(el("h2", null, "Accident information exchange"));
-    top.appendChild(table([["When", fmtWhen(pk.when)], ["Where", pk.where], ["Police report #", pk.report], ["Closed out", fmtTs(pk.closed)], ["Available until", new Date(pk.exp).toLocaleDateString("en-US", { dateStyle: "long" })]].filter(function (x) { return x[1]; })));
+    top.appendChild(table([["When", fmtWhen(pk.when)], ["Where", pk.where], ["Police report #", pk.report], ["Closed out", fmtTs(pk.closed)]].filter(function (x) { return x[1]; })));
     top.appendChild(btn("Download PDF", "abig", makePdf));
     if (INFO && INFO.isHost) top.appendChild(btn("Show the QR code", "sec abtn2", showQR));
     top.appendChild(el("p", "ahint", "This is the record everyone got. It can't be changed; later additions show below as addendums."));
     root.appendChild(top);
+    root.appendChild(countdown(pk.exp));
     pk.people.forEach(function (x, i) {
       var b = el("div", "ablock");
       b.appendChild(el("h2", null, (i + 1) + ". " + ROLES[x.party.role] + ": " + (x.party.name || "(no name)") + (x.done ? "" : "  (didn't tap Done)")));
@@ -530,7 +550,7 @@
       np();
       text("Accident information exchange", { bold: true, size: 18 }); y -= 2;
       text("Made with the Dear Family Toolbox. Each person entered their own information.", { grey: true, size: 9.5 }); y -= 6;
-      kv([["When", fmtWhen(pk.when)], ["Where", pk.where], ["Police report #", pk.report], ["Closed out", fmtTs(pk.closed)]].filter(function (x) { return x[1]; }));
+      kv([["When", fmtWhen(pk.when)], ["Where", pk.where], ["Police report #", pk.report], ["Closed out", fmtTs(pk.closed)], ["Online copy deleted", purgeDate(pk.exp) + " (permanently)"]].filter(function (x) { return x[1]; }));
       pk.people.forEach(function (x, i) { rule(); text((i + 1) + ". " + ROLES[x.party.role] + ": " + (x.party.name || "(no name)"), { bold: true, size: 13 }); y -= 2; kv(rows(x.party)); if (x.photos.length) text(x.photos.length + " photo" + (x.photos.length === 1 ? "" : "s") + " from this person follow.", { grey: true, size: 9.5 }); });
       if (PK.addenda.length) {
         rule(); text("Addendums (added after closing)", { bold: true, size: 13 });

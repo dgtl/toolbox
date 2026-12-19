@@ -12,6 +12,8 @@
   "kv_namespaces": [
     { "binding": "ACC", "id": "6b72bcea091c4e1793f030cd89041a05" }
   ],
+  // Hourly: permanently delete accident exchanges past their 90-day purge date
+  "triggers": { "crons": ["7 * * * *"] },
   "routes": [
     { "pattern": "tools.southbayca.org", "custom_domain": true },
     { "pattern": "pg.southbayca.org", "custom_domain": true }
