@@ -2,6 +2,9 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "toolbox",
   "main": "src/index.js",
+  "keep_vars": true,
+  // On-phone text reading (Tesseract) for insurance cards, same files as PoliceDoc
+  "assets": { "directory": "./public" },
   "compatibility_date": "2026-12-01",
   "kv_namespaces": [
     { "binding": "ACC", "id": "6b72bcea091c4e1793f030cd89041a05" }

@@ -34,7 +34,8 @@ Cloudflare Workers Builds deploys `main` automatically (`wrangler.jsonc`, Worker
 
 ## Accident Exchange
 - License (PDF417) and VIN barcodes are read on the phone (`dev/scanner.js`, ported from PoliceDoc; ZXing served at `/zxing.js`).
-- Photos of a license front, insurance card, plate or printed VIN go to Gemini via `POST /api/acc/read` (secret `GEMINI_API_KEY`, optional `GEMINI_MODEL`).
+- Insurance cards are read on the phone with Tesseract (`public/lib`, same files as PoliceDoc; served as static assets), Gemini only as a backup.
+- Photos of a license front, plate or printed VIN go to Gemini via `POST /api/acc/read` (secret `GEMINI_API_KEY`, optional `GEMINI_MODEL`).
 - The draft (with photos) stays on the phone in IndexedDB. Sharing uploads it to KV (`ACC` binding) for 30 days;
   everyone scans the QR to open `/x/<id>` (read-only, printable). The phone that shared it can update or delete it.
 - `/api/acc/vin` decodes year/make/model from NHTSA; `/api/acc/where` turns GPS into a street address (OpenStreetMap).

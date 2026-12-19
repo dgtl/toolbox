@@ -339,7 +339,7 @@ body = '''<body>
     <button type="button" class="abig" id="acc-share">Share: make the QR code</button>
     <p class="ahint" id="acc-sh-note"></p>
     <div class="aadd"><button type="button" class="sec hidden" id="acc-sh-del">Delete shared copy</button><button type="button" class="sec" id="acc-new">Start new</button></div>
-    <div class="hint">License and VIN barcodes are read on your phone. Photos of an insurance card, plate or printed VIN are read by Google Gemini.</div>
+    <div class="hint">License and VIN barcodes are read on your phone. Insurance cards are read on your phone too. Photos of a plate or printed VIN are read by Google Gemini.</div>
   </section>
 
   <footer>tools.southbayca.org</footer>

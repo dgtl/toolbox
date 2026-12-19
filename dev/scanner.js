@@ -333,5 +333,64 @@ async function liveCode(opts) {
   });
 }
 
-return { takePhoto, fileToCanvas, barcodeTexts, findVin, vinValid, liveCode, liveBarcode };
+let workerP = null;
+async function ocrWorker() {
+  if (!workerP) {
+    workerP = (async () => {
+      await loadScript('/lib/tesseract/tesseract.min.js');
+      return window.Tesseract.createWorker('eng', 1, {
+        workerPath: '/lib/tesseract/worker.min.js', corePath: '/lib/tesseract/', langPath: '/lib/tessdata',
+        workerBlobURL: false, gzip: true, cacheMethod: 'none',
+      });
+    })();
+    workerP.catch(() => { workerP = null; });
+  }
+  return workerP;
+}
+
+function prep(canvas) {
+  // Grayscale and stretch contrast: helps through glass and on faded cards.
+  const c = document.createElement('canvas'); c.width = canvas.width; c.height = canvas.height;
+  const x = c.getContext('2d'); x.drawImage(canvas, 0, 0);
+  const img = x.getImageData(0, 0, c.width, c.height), p = img.data;
+  let lo = 255, hi = 0;
+  const g = new Uint8ClampedArray(p.length / 4);
+  for (let i = 0, j = 0; i < p.length; i += 4, j++) { const v = (p[i] * 299 + p[i + 1] * 587 + p[i + 2] * 114) / 1000; g[j] = v; if (v < lo) lo = v; if (v > hi) hi = v; }
+  const span = Math.max(1, hi - lo);
+  for (let i = 0, j = 0; i < p.length; i += 4, j++) { const v = ((g[j] - lo) * 255) / span; p[i] = p[i + 1] = p[i + 2] = v; }
+  x.putImageData(img, 0, 0);
+  return c;
+}
+
+async function readText(canvas, opts = {}) {
+  const w = await ocrWorker();
+  await w.setParameters({ tessedit_char_whitelist: opts.whitelist || '', tessedit_pageseg_mode: opts.psm || '6' }); // 6 = Tesseract's default
+  const { data } = await w.recognize(prep(canvas));
+  return data.text || '';
+}
+
+
+async function liveCapture(label = 'Owner name and address') {
+  const stream = await openCamera();
+  if (!stream) return { fallback: true };
+  return new Promise((resolve) => {
+    const { el, video, stop } = shell(stream,
+      `Fit the ${label.toLowerCase()} inside the yellow box<small>Only what's inside the box is read. Hold steady and avoid glare.</small>`,
+      `<div class="vf-box" data-label="${label}"></div>`,
+      '<button data-act="cancel">Cancel</button><button class="go" data-act="snap" aria-label="Capture"></button><button data-act="photo">Photo</button>');
+    const box = el.querySelector('.vf-box');
+    el.querySelector('[data-act="cancel"]').addEventListener('click', () => { stop(); resolve(null); });
+    el.querySelector('[data-act="photo"]').addEventListener('click', () => { stop(); resolve({ fallback: true }); });
+    el.querySelector('[data-act="snap"]').addEventListener('click', () => {
+      if (!video.videoWidth) return;
+      const canvas = grab(video, frameRect(video, box.getBoundingClientRect()), 2600);
+      const f = el.querySelector('.vf-flash'); f.style.opacity = '.8';
+      try { navigator.vibrate?.(40); } catch { /* no vibration */ }
+      setTimeout(() => { stop(); resolve({ canvas }); }, 180);
+    });
+  });
+}
+
+
+return { readText, liveCapture, takePhoto, fileToCanvas, barcodeTexts, findVin, vinValid, liveCode, liveBarcode };
 })();

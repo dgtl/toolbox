@@ -120,6 +120,70 @@
     } catch (e) { toast(e.message || "Couldn't read that"); }
     busy(false);
   }
+  // ---------- insurance card: read on the phone (Tesseract), same as PoliceDoc's 555 ----------
+  var INS_LIST = ["STATE FARM", "GEICO", "PROGRESSIVE", "ALLSTATE", "FARMERS", "MERCURY", "USAA", "AAA", "WAWANESA",
+    "LIBERTY MUTUAL", "NATIONWIDE", "TRAVELERS", "INFINITY", "KEMPER", "BRISTOL WEST", "21ST CENTURY", "THE GENERAL",
+    "DAIRYLAND", "SAFECO", "AMICA", "THE HARTFORD", "CALIFORNIA CASUALTY", "ROOT"];
+  var DROP = /\b(THE|INSURANCE|INS|INSURANCE COMPANY|CO|COMPANY|COMPANIES|INC|INCORPORATED|CORP|CORPORATION|GROUP|LLC|EXCHANGE|AUTO|AUTOMOBILE|MUTUAL AUTOMOBILE|OF CALIFORNIA|CA)\b/g;
+  function insKey(s) {
+    var k = String(s || "").toUpperCase().replace(/&/g, " AND ").replace(/[^A-Z0-9 ]+/g, " ").replace(DROP, " ").replace(/\s+/g, "");
+    return k || String(s || "").toUpperCase().replace(/[^A-Z0-9]+/g, "");
+  }
+  function snapInsurer(raw) {
+    var k = insKey(raw); if (!k) return "";
+    var hit = INS_LIST.find(function (n) { return insKey(n) === k; }); if (hit) return hit;
+    if (/AUTO(MOBILE)?\s*CLUB|\bCSAA\b/.test(String(raw).toUpperCase())) return "AAA";
+    return INS_LIST.filter(function (n) { return insKey(n).length >= 4 && k.indexOf(insKey(n)) === 0; }).sort(function (a, b) { return insKey(b).length - insKey(a).length; })[0] || "";
+  }
+  var STOP = /^(EFF|EFFECTIVE|EXP|EXPIRES|EXPIRATION|DATE|DATES|PERIOD|TERM|FROM|THRU|THROUGH|TO|VIN|VEH|VEHICLE|YEAR|YR|MAKE|MODEL|NAIC|AGENT|AGENCY|INSURED|NAMED|ISSUED|COMPANY|CO|GROUP|PHONE|CLAIMS)\b/;
+  function parseInsCard(text) {
+    var lines = String(text || "").toUpperCase().split(/\n+/).map(function (l) { return l.replace(/\s+/g, " ").trim(); }).filter(Boolean);
+    var company = "";
+    for (var n = 0; n < lines.length && !company; n++) company = snapInsurer(lines[n]);
+    if (!company) {
+      var flat = insKey(lines.join(" "));
+      company = INS_LIST.slice().sort(function (a, b) { return insKey(b).length - insKey(a).length; }).find(function (x) { return insKey(x).length >= 3 && flat.indexOf(insKey(x)) >= 0; }) || "";
+    }
+    var tok = function (l) { return (l.match(/\b[A-Z0-9][A-Z0-9-]{4,24}\b/g) || []).filter(function (t) { return (t.match(/\d/g) || []).length >= 5 && !/^\d{1,2}[-/]\d{1,2}[-/]\d{2,4}$/.test(t); }); };
+    var whole = function (t) {
+      var out = [];
+      for (var w of String(t).split(/\s+/)) {
+        if (!w) continue;
+        if (out.length && (STOP.test(w) || /^[A-Z]{3,}$/.test(w))) break;
+        if (/^\d{1,4}[/.]\d{1,2}/.test(w) || /^\d{1,2}-\d{1,2}-\d{2,4}$/.test(w)) break;
+        if (!/^[A-Z0-9-]+$/.test(w)) break;
+        out.push(w); if (out.join(" ").length > 28) break;
+      }
+      var v = out.join(" "); return (v.match(/\d/g) || []).length >= 5 ? v : "";
+    };
+    var policy = "";
+    lines.forEach(function (l, i) {
+      if (policy || !/\bPOL(ICY)?\b|POLICY\s*(NO|NUMBER|#)/.test(l)) return;
+      var after = l.replace(/.*?\bPOL(ICY)?\b\s*(NO\.?|NUMBER|#)?\s*[:#]?\s*/, "").trim();
+      policy = whole(after) || tok(after)[0] || whole(lines[i + 1] || "") || tok(lines[i + 1] || "")[0] || "";
+    });
+    if (!policy) policy = lines.map(tok).reduce(function (a, b) { return a.concat(b); }, []).filter(function (t) { return !/^\d{5}(-\d{4})?$/.test(t); }).sort(function (a, b) { return b.length - a.length; })[0] || "";
+    return { company: company, policy: policy.replace(/^-+|-+$/g, "") };
+  }
+  async function scanIns(i) {
+    var p = D.parties[i], c = null;
+    var live = await AccScan.liveCapture("Insurance card");
+    if (!live) return;
+    if (live.canvas) c = live.canvas;
+    else { var files = await pickFiles(false, false); if (!files.length) return; }
+    busy(true, "Reading the card... the first time takes a few seconds");
+    try {
+      if (!c) c = await AccScan.fileToCanvas(files[0], 2600);
+      var r = parseInsCard(await AccScan.readText(c));
+      if (!r.company && !r.policy) { // nothing recognized on the phone: try Gemini if it's set up
+        try { var x = (await aiRead("insurance", c)).insurance; if (x) r = { company: x.company, policy: x.policy }; } catch (e) { /* not set up */ }
+      }
+      if (r.company || r.policy) { fill(p.ins, { co: r.company, policy: r.policy }); save(); render(); toast("Insurance read. Check it against the card."); }
+      else toast("Couldn't read the card. Retake with the card filling the box, or type it in.");
+    } catch (e) { toast("Couldn't read the card: " + (e.message || e)); }
+    busy(false);
+  }
+
   async function photoRead(i, kind) {
     var p = D.parties[i];
     var files = await pickFiles(false, false); if (!files.length) return;
@@ -173,7 +237,7 @@
     acts.appendChild(btn("Scan license", "abtn", function () { scanLicense(i); }));
     if (drv) {
       acts.appendChild(btn("Scan VIN", "abtn", function () { scanVin(i); }));
-      acts.appendChild(btn("Insurance card", "abtn", function () { photoRead(i, "insurance"); }));
+      acts.appendChild(btn("Insurance card", "abtn", function () { scanIns(i); }));
       acts.appendChild(btn("Plate photo", "abtn", function () { photoRead(i, "plate"); }));
     }
     c.appendChild(acts);
