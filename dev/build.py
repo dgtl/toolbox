@@ -155,6 +155,21 @@ css_new = r'''
   .dsub { color:var(--mut); font-size:.82rem; margin-top:4px; line-height:1.45; }
   .dn { min-width:3.2em; text-align:center; font-size:1.2rem; }
 
+
+  /* ---- Countdown builder (Date Math) ---- */
+  .drow input[type=text], .drow input[type=time], .drow select { flex:1; max-width:230px; height:38px; background:var(--card); color:var(--fg); border:1px solid var(--line); border-radius:8px; padding:0 8px; font:inherit; color-scheme:light dark; min-width:0; }
+  .cdsws { display:flex; flex-wrap:wrap; gap:7px; justify-content:flex-end; }
+  .cdsw { width:30px; height:30px; padding:0; border-radius:50%; border:2px solid var(--line); }
+  .cdsw.on { border-color:var(--acc); box-shadow:0 0 0 2px var(--acc); }
+  .cdimg { display:block; width:100%; max-width:360px; aspect-ratio:2/1; margin:10px auto 12px; border-radius:8px; background:var(--card); }
+  .cdmake { width:100%; height:44px; font-size:1rem; }
+  .cdbtns { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px; }
+  .cdbtns button { height:40px; }
+  .cdbtns button:first-child { grid-column:1 / -1; height:44px; font-size:1rem; }
+  .cdcode { width:100%; margin-top:10px; background:var(--card); color:var(--mut); border:1px solid var(--line); border-radius:8px; padding:8px; font:12px/1.4 ui-monospace,Menlo,Consolas,monospace; resize:vertical; }
+  .cdlh { font-size:.78rem; color:var(--mut); margin:14px 0 6px; }
+  .cdli { display:flex; flex-direction:column; align-items:flex-start; width:100%; text-align:left; gap:2px; padding:9px 10px; margin-bottom:6px; background:var(--card); color:var(--fg); border:1px solid var(--line); font-weight:400; }
+  .cdli b { font-size:.9rem; } .cdli span { font-size:.75rem; color:var(--mut); }
   /* ---- Tile rearranging (touch and hold, wiggle, drag) ---- */
   .tile { -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; position:relative; }
   @keyframes wig { 0% { rotate:-1.6deg; } 50% { rotate:1.6deg; } 100% { rotate:-1.6deg; } }
@@ -330,6 +345,29 @@ body = '''<body>
       <div class="drow"><label for="d-bus">Weekdays only (skip Sat/Sun)</label><input type="checkbox" id="d-bus"></div>
       <div class="dres" id="d-res"></div><div class="dsub" id="d-rsub"></div>
     </div>
+    <div class="dblock" id="cdb">
+      <h2>Countdown for email or web</h2>
+      <div class="drow"><span>Event</span><input type="text" id="cd-n" maxlength="60" placeholder="What's coming up?" autocomplete="off"></div>
+      <div class="drow"><span>Date</span><input type="date" id="cd-d"></div>
+      <div class="drow"><span>Time</span><input type="time" id="cd-t" value="00:00"></div>
+      <div class="drow"><span>Time zone</span><select id="cd-z"></select></div>
+      <div class="drow"><span>Style</span><div class="cdsws" id="cd-s"></div></div>
+      <img id="cd-img" class="cdimg" alt="">
+      <button type="button" class="cdmake" id="cd-make">Create countdown</button>
+      <div class="err" id="cd-err"></div>
+      <div id="cd-out" class="hidden">
+        <div class="cdbtns">
+          <button type="button" id="cd-email">Copy for email</button>
+          <button type="button" class="sec" id="cd-web">Web page code</button>
+          <button type="button" class="sec" id="cd-html">Email HTML</button>
+          <button type="button" class="sec" id="cd-link">Copy link</button>
+          <button type="button" class="sec" id="cd-open">Open</button>
+        </div>
+        <textarea id="cd-code" class="cdcode" readonly rows="5" aria-label="Countdown code"></textarea>
+      </div>
+      <div id="cd-list"></div>
+      <div class="hint"><b>Copy for email</b> pastes the countdown right into Gmail, Outlook or Apple Mail. The picture is redrawn each time someone opens the email, and it ticks down for a minute. Outlook on Windows shows it standing still. <b>Web page code</b> is a live countdown you can paste into any site.</div>
+    </div>
   </section>
 
   <section id="v-news" class="hidden">
@@ -383,8 +421,8 @@ body = '''<body>
 </script>
 </body>
 </html>''' % (tile('passwords','Passwords','Strong or easy to remember'), tile('tape','Tape Measure','Feet, inches and fractions'),
-              tile('time','Time Math','Add up hours and shifts'), tile('date','Date Math','Days between and deadlines'), tile('news','News Feed','Sports, politics, local and crime'), tile('accident','Accident Exchange','Swap info with one QR code'),
-              pw_markup, pw_script, open(D+'tools.js').read(), open(D+'reorder.js').read(), open(D+'news.js').read(), open(D+'scanner.js').read(), open(D+'accident.js').read())
+              tile('time','Time Math','Add up hours and shifts'), tile('date','Date Math','Days between, deadlines, countdowns'), tile('news','News Feed','Sports, politics, local and crime'), tile('accident','Accident Exchange','Swap info with one QR code'),
+              pw_markup, pw_script, open(D+'tools.js').read() + '\n' + open(D+'cdbuild.js').read(), open(D+'reorder.js').read(), open(D+'news.js').read(), open(D+'scanner.js').read(), open(D+'accident.js').read())
 
 head = '''<!DOCTYPE html>
 <html lang="en">
@@ -413,7 +451,7 @@ assert '`' not in page or True
 
 qrlib = open(D+'qrlib.js').read().strip()
 words = open(D+'words.js').read().strip()
-tail = open(D+'worker_tail.js').read()
+tail = open(D+'cdfont.js').read() + '\n' + open(D+'countdown.js').read() + '\n' + open(D+'worker_tail.js').read()
 tail = tail.replace('const VERSION = "pg-v14"', 'const VERSION = "tb-v%s"' % open(D+'VERSION').read().strip())
 tail = tail.replace('name: "Dear Family Password Generator"', 'name: "Dear Family Toolbox"')
 tail = tail.replace('short_name: "Passwords"', 'short_name: "Toolbox"')

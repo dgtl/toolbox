@@ -28,7 +28,7 @@
     passwords: ["Password Generator", "Generated in your browser. Nothing is sent or saved."],
     tape:      ["Tape Measure", "Feet, inches and fractions."],
     time:      ["Time Math", "Hours and minutes, the way a timecard works."],
-    date:      ["Date Math", "Days between dates, and deadlines."],
+    date:      ["Date Math", "Days between dates, deadlines and countdowns."],
     news:      ["News Feed", "Sports, politics, around town and crime."],
     accident:  ["Accident Exchange", "Swap driver, vehicle and insurance info with one QR code."]
   };

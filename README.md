@@ -46,3 +46,10 @@ on the phone with pdf-lib, photos two to a page with who added them). After that
 - Registration card, plate, printed VIN and license-front photos go to Gemini via `POST /api/acc/read` (secret `GEMINI_API_KEY`, optional `GEMINI_MODEL`).
 - GPS pin: map from OpenStreetMap tiles proxied at `/api/acc/tile/z/x/y.png` (edge-cached a week), drawn with a pin on the host screen, packet and PDF; tap opens Apple/Google Maps.
 - `/api/acc/vin` decodes year/make/model from NHTSA; `/api/acc/where` turns GPS into a street address (OpenStreetMap).
+
+## Countdown (Date Math)
+- Builder at the bottom of Date Math: name, date, time, zone, style. Saved in KV `ACC` as `cd:<id>`.
+- `/c/<id>.gif` — animated GIF drawn fresh on every open (60 one-second frames, plays once, no-store), for emails.
+- `/c/<id>` — live countdown page (the email's "View the countdown" link); `/c/<id>?embed` is the iframe version for web pages.
+- `/c/preview.gif?n=&t=&z=&s=` — unsaved preview while building. `POST /api/cd` creates one (60/day per connection).
+- GIF encoder and Inter glyphs (SIL OFL) are in `dev/countdown.js` and `dev/cdfont.js` (made by `dev/make_cdfont.py`).

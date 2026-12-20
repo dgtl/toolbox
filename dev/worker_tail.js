@@ -522,6 +522,10 @@ export default {
         return await accCase(request, env, url, pathname);
       } catch (e) { return ajson({ error: "Something went wrong. Try again." }, 502); }
     }
+    if (pathname === "/api/cd" || pathname.startsWith("/c/")) {
+      const r = await cdRoute(request, env, url, pathname);
+      if (r) return r;
+    }
     if (pathname === "/zxing.js") {
       return new Response(ZXING, { headers: { ...COMMON, "content-type": "application/javascript; charset=utf-8", "cache-control": "public, max-age=604800" } });
     }
