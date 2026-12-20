@@ -165,7 +165,9 @@ css_new = r'''
   .cdmake { width:100%; height:44px; font-size:1rem; }
   .cdbtns { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px; }
   .cdbtns button { height:40px; }
-  .cdbtns button:first-child { grid-column:1 / -1; height:44px; font-size:1rem; }
+  .cdbtns button:not(.sec) { grid-column:1 / -1; height:44px; font-size:1rem; }
+  .cdmode { margin-bottom:12px; } .cdmode button { flex:1; height:36px; }
+  .cdframe { display:block; width:100%; height:168px; border:0; margin:10px 0 12px; border-radius:12px; }
   .cdcode { width:100%; margin-top:10px; background:var(--card); color:var(--mut); border:1px solid var(--line); border-radius:8px; padding:8px; font:12px/1.4 ui-monospace,Menlo,Consolas,monospace; resize:vertical; }
   .cdlh { font-size:.78rem; color:var(--mut); margin:14px 0 6px; }
   .cdli { display:flex; flex-direction:column; align-items:flex-start; width:100%; text-align:left; gap:2px; padding:9px 10px; margin-bottom:6px; background:var(--card); color:var(--fg); border:1px solid var(--line); font-weight:400; }
@@ -347,26 +349,29 @@ body = '''<body>
     </div>
     <div class="dblock" id="cdb">
       <h2>Countdown for email or web</h2>
+      <div class="chips cdmode" id="cd-mode"><button type="button" data-m="email">Email</button><button type="button" data-m="web">Web site</button></div>
       <div class="drow"><span>Event</span><input type="text" id="cd-n" maxlength="60" placeholder="What's coming up?" autocomplete="off"></div>
       <div class="drow"><span>Date</span><input type="date" id="cd-d"></div>
       <div class="drow"><span>Time</span><input type="time" id="cd-t" value="00:00"></div>
       <div class="drow"><span>Time zone</span><select id="cd-z"></select></div>
       <div class="drow"><span>Style</span><div class="cdsws" id="cd-s"></div></div>
       <img id="cd-img" class="cdimg" alt="">
+      <iframe id="cd-frame" class="cdframe hidden" title="Web countdown preview"></iframe>
       <button type="button" class="cdmake" id="cd-make">Create countdown</button>
       <div class="err" id="cd-err"></div>
       <div id="cd-out" class="hidden">
         <div class="cdbtns">
-          <button type="button" id="cd-email">Copy for email</button>
-          <button type="button" class="sec" id="cd-web">Web page code</button>
-          <button type="button" class="sec" id="cd-html">Email HTML</button>
+          <button type="button" id="cd-email" data-for="email">Copy for email</button>
+          <button type="button" id="cd-web" data-for="web">Copy web page code</button>
+          <button type="button" class="sec" id="cd-html" data-for="email">Email HTML</button>
           <button type="button" class="sec" id="cd-link">Copy link</button>
           <button type="button" class="sec" id="cd-open">Open</button>
         </div>
         <textarea id="cd-code" class="cdcode" readonly rows="5" aria-label="Countdown code"></textarea>
       </div>
       <div id="cd-list"></div>
-      <div class="hint"><b>Copy for email</b> pastes the countdown right into Gmail, Outlook or Apple Mail. The picture is redrawn each time someone opens the email, and it ticks down for a minute. Outlook on Windows shows it standing still. <b>Web page code</b> is a live countdown you can paste into any site.</div>
+      <div class="hint" id="cd-hint-email"><b>Copy for email</b> pastes the countdown right into Gmail, Outlook or Apple Mail. The picture is redrawn each time someone opens the email, and it ticks down for a minute. Outlook on Windows shows it standing still.</div>
+      <div class="hint hidden" id="cd-hint-web">Paste the code into any web page (WordPress, Wix, Squarespace and Google Sites all take an embed or HTML block). It ticks live and fits the width of the page.</div>
     </div>
   </section>
 

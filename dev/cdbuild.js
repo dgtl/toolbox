@@ -7,7 +7,18 @@
   var STYLES = [["midnight", "#1e293b", "#38bdf8"], ["daylight", "#ffffff", "#2563eb"], ["crimson", "#ffffff", "#d90f20"], ["forest", "#14302a", "#34d399"],
     ["sunset", "#3d1a2c", "#fb923c"], ["lavender", "#2a2445", "#a78bfa"], ["gold", "#111111", "#f5d061"]];
   function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
-  var style = store("tb-cd-style") || "midnight", made = null, timer = 0;
+  var style = store("tb-cd-style") || "midnight", made = null, timer = 0, mode = store("tb-cd-mode") === "web" ? "web" : "email";
+  function setMode(m) {
+    mode = m; store("tb-cd-mode", m);
+    Array.prototype.forEach.call($("cd-mode").children, function (b) { b.classList.toggle("on", b.dataset.m === m); });
+    $("cd-img").classList.toggle("hidden", m !== "email");
+    $("cd-frame").classList.toggle("hidden", m !== "web");
+    $("cd-hint-email").classList.toggle("hidden", m !== "email");
+    $("cd-hint-web").classList.toggle("hidden", m !== "web");
+    Array.prototype.forEach.call(document.querySelectorAll("#cd-out [data-for]"), function (b) { b.classList.toggle("hidden", b.dataset.for !== m); });
+    if (made) { $("cd-code").value = m === "web" ? webHtml(made) : emailHtml(made); $("cd-frame").src = base + "/c/" + made.id + "?embed"; }
+    else refresh();
+  }
 
   var zsel = $("cd-z"), myZone = "";
   try { myZone = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) {}
@@ -41,21 +52,20 @@
   }
   function fields() { return { n: $("cd-n").value.trim(), t: when(), z: zsel.value, s: style }; }
 
+  function refresh() {
+    var f = fields(); if (!f.t) return;
+    var q = new URLSearchParams({ n: f.n || "Event name", t: f.t, z: f.z, s: f.s }).toString();
+    if (mode === "web") $("cd-frame").src = "/c/preview?embed&" + q;
+    else { $("cd-img").src = "/c/preview.gif?" + q; $("cd-img").alt = "Preview of the countdown"; }
+  }
   function changed() {
     made = null; $("cd-out").classList.add("hidden"); $("cd-err").textContent = "";
-    clearTimeout(timer);
-    timer = setTimeout(function () {
-      var f = fields(), img = $("cd-img");
-      if (!f.t) return;
-      img.src = "/c/preview.gif?" + new URLSearchParams({ n: f.n || "Event name", t: f.t, z: f.z, s: f.s }).toString();
-      img.alt = "Preview of the countdown";
-    }, 350);
+    clearTimeout(timer); timer = setTimeout(refresh, 350);
   }
   ["cd-n", "cd-d", "cd-t"].forEach(function (id) { $(id).addEventListener("input", changed); });
   zsel.addEventListener("change", changed);
-  changed();
-
   var base = location.origin;
+  Array.prototype.forEach.call($("cd-mode").children, function (b) { b.addEventListener("click", function () { setMode(b.dataset.m); }); });
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function emailHtml(m) {
     var page = base + "/c/" + m.id, alt = esc(m.n + " countdown to " + m.when);
@@ -64,7 +74,7 @@
       '. <a href="' + page + '" target="_blank">View the countdown</a></p>';
   }
   function webHtml(m) {
-    return '<iframe src="' + base + "/c/" + m.id + '?embed" title="' + esc(m.n) + ' countdown" style="width:100%; max-width:440px; height:200px; border:0;" loading="lazy"></iframe>';
+    return '<iframe src="' + base + "/c/" + m.id + '?embed" title="' + esc(m.n) + ' countdown" style="width:100%; max-width:440px; height:190px; border:0;" loading="lazy"></iframe>';
   }
   function toast(t) { var el = $("toast"); el.textContent = t; el.classList.add("show"); setTimeout(function () { el.classList.remove("show"); }, 1400); }
   function copyText(s, msg) {
@@ -75,8 +85,8 @@
   function show(m) {
     made = m;
     $("cd-img").src = base + "/c/" + m.id + ".gif?v=" + Date.now();
-    $("cd-code").value = emailHtml(m);
     $("cd-out").classList.remove("hidden");
+    setMode(mode);
   }
 
   $("cd-make").addEventListener("click", function () {
@@ -124,4 +134,5 @@
     });
   }
   drawList();
+  setMode(mode);
 })();

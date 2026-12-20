@@ -225,12 +225,18 @@ async function cdRoute(request, env, url, pathname) {
     if (!cd) return new Response("Bad request", { status: 400 });
     return new Response(cdGif(cd, Date.now(), 5), { headers: { ...COMMON, ...NOSTORE, "content-type": "image/gif" } });
   }
-  const m = pathname.match(/^\/c\/([a-z0-9]{8})(\.gif)?$/);
-  if (!m) return null;
-  const raw = KV && (await KV.get("cd:" + m[1]));
-  if (!raw) return new Response("This countdown doesn't exist.", { status: 404, headers: { ...COMMON, "content-type": "text/plain; charset=utf-8" } });
-  const cd = JSON.parse(raw);
-  if (m[2]) return new Response(cdGif(cd, Date.now(), 60), { headers: { ...COMMON, ...NOSTORE, "content-type": "image/gif", "access-control-allow-origin": "*" } });
+  let cd;
+  if (pathname === "/c/preview") { // live web preview while building, nothing saved
+    cd = cdClean({ n: url.searchParams.get("n"), t: url.searchParams.get("t"), z: url.searchParams.get("z"), s: url.searchParams.get("s") });
+    if (!cd) return new Response("Bad request", { status: 400 });
+  } else {
+    const m = pathname.match(/^\/c\/([a-z0-9]{8})(\.gif)?$/);
+    if (!m) return null;
+    const raw = KV && (await KV.get("cd:" + m[1]));
+    if (!raw) return new Response("This countdown doesn't exist.", { status: 404, headers: { ...COMMON, "content-type": "text/plain; charset=utf-8" } });
+    cd = JSON.parse(raw);
+    if (m[2]) return new Response(cdGif(cd, Date.now(), 60), { headers: { ...COMMON, ...NOSTORE, "content-type": "image/gif", "access-control-allow-origin": "*" } });
+  }
   const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))));
   return new Response(cdPage(cd, url.searchParams.has("embed"), nonce), {
     headers: { ...COMMON, "content-type": "text/html; charset=utf-8", "cache-control": "no-cache",

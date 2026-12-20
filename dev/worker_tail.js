@@ -565,7 +565,7 @@ export default {
         "cache-control": "no-cache",
         "content-security-policy":
           `default-src 'none'; script-src 'nonce-${nonce}' 'wasm-unsafe-eval'; style-src 'nonce-${nonce}'; ` +
-          "img-src 'self' blob: data:; manifest-src 'self'; worker-src 'self'; connect-src 'self'; " +
+          "img-src 'self' blob: data:; frame-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self'; " +
           "base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
         "x-frame-options": "DENY",
         "permissions-policy": "camera=(self), microphone=(), geolocation=(self)",
