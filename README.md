@@ -53,3 +53,11 @@ on the phone with pdf-lib, photos two to a page with who added them). After that
 - `/c/<id>` — live countdown page (the email's "View the countdown" link); `/c/<id>?embed` is the iframe version for web pages.
 - `/c/preview.gif?n=&t=&z=&s=` — unsaved preview while building. `POST /api/cd` creates one (60/day per connection).
 - GIF encoder and Inter glyphs (SIL OFL) are in `dev/countdown.js` and `dev/cdfont.js` (made by `dev/make_cdfont.py`).
+
+## Page Maker
+- Builder at `tools.southbayca.org/pm` (tile on the home screen). Locked by Cloudflare Access (emails ending @southbayca.org);
+  the Worker also verifies the Access token (`ACCESS_TEAM` = team domain, optional `ACCESS_AUD`) and the @southbayca.org domain. Without `ACCESS_TEAM` it stays closed.
+- Pages are served at `southbayca.org/site-<name>` (the bare domain is a custom domain of this Worker; nothing else is served there).
+- Blocks: text, photos, button, countdown, map, RSVP form, contact form. Pages/replies in D1 (`pm_pages`, `pm_resp`, `pm_imgs`), photos in KV `pmimg:<id>` at `/pmimg/<id>`.
+- Edit links `/pm#edit=<name>.<key>` let another family member edit; the maker can always edit from their list.
+

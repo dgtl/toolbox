@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Page Maker · Dear Family Toolbox</title>
+<link rel="icon" type="image/png" href="/icon-192.png">
+<meta name="theme-color" content="#0f172a">
+<style nonce="__NONCE__">
+  :root { --bg:#0f172a; --card:#1e293b; --fg:#e2e8f0; --mut:#94a3b8; --acc:#38bdf8; --on:#0b1220; --field:#0b1220; --line:#334155; --bad:#ef4444; --ok:#22c55e; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; padding:calc(14px + env(safe-area-inset-top)) 12px calc(96px + env(safe-area-inset-bottom)); }
+  .wrap { max-width:640px; margin:0 auto; }
+  h1 { font-size:1.35rem; margin:0; } h2 { font-size:1rem; margin:0 0 10px; }
+  .top { display:flex; align-items:center; gap:10px; margin-bottom:6px; }
+  .top a, .icon { flex:none; width:38px; height:38px; display:grid; place-items:center; border-radius:10px; background:var(--field); border:1px solid var(--line); color:var(--fg); text-decoration:none; font-size:1.4rem; padding:0; }
+  .who { color:var(--mut); font-size:.8rem; margin:0 0 16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:12px; }
+  button { font:inherit; font-weight:600; border:0; border-radius:10px; padding:0 14px; height:42px; background:var(--acc); color:var(--on); cursor:pointer; }
+  button.sec { background:var(--field); color:var(--fg); border:1px solid var(--line); }
+  button.bad { background:transparent; color:var(--bad); border:1px solid var(--line); }
+  button:disabled { opacity:.5; }
+  label.f { display:block; font-size:.8rem; color:var(--mut); margin:0 0 10px; }
+  label.f > input, label.f > textarea, label.f > select, .addr input { display:block; width:100%; margin-top:4px; font:inherit; font-size:16px; color:var(--fg); background:var(--field); border:1px solid var(--line); border-radius:10px; padding:10px 12px; color-scheme:dark; }
+  textarea { resize:vertical; }
+  .addr { display:flex; align-items:center; background:var(--field); border:1px solid var(--line); border-radius:10px; padding:0 0 0 12px; margin-top:4px; }
+  .addr span { color:var(--mut); white-space:nowrap; font-size:.95rem; }
+  .addr input { border:0 !important; margin:0 !important; padding-left:2px !important; background:transparent !important; }
+  .astat { font-size:.78rem; min-height:1.2em; margin-top:4px; } .astat.ok { color:var(--ok); } .astat.no { color:var(--bad); }
+  .row2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .sws { display:flex; flex-wrap:wrap; gap:8px; margin-top:6px; }
+  .sw { width:32px; height:32px; border-radius:50%; padding:0; border:2px solid var(--line); }
+  .sw.on { border-color:var(--acc); box-shadow:0 0 0 2px var(--acc); }
+  .cover { display:block; width:100%; max-height:180px; object-fit:cover; border-radius:10px; margin:6px 0 8px; }
+  .blk { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 12px 4px; margin-bottom:10px; }
+  .bh { display:flex; align-items:center; gap:6px; margin-bottom:10px; }
+  .bh b { flex:1; font-size:.85rem; text-transform:uppercase; letter-spacing:.06em; color:var(--acc); }
+  .bh button { width:34px; height:34px; padding:0; background:var(--field); color:var(--fg); border:1px solid var(--line); font-size:1rem; }
+  .thumbs { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-bottom:10px; }
+  .thumbs div { position:relative; } .thumbs img { width:100%; aspect-ratio:1; object-fit:cover; border-radius:8px; display:block; }
+  .thumbs button { position:absolute; top:3px; right:3px; width:24px; height:24px; padding:0; border-radius:50%; background:rgba(0,0,0,.7); color:#fff; font-size:.8rem; }
+  .adds { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .adds button { height:46px; font-size:.85rem; }
+  .bar { position:fixed; left:0; right:0; bottom:0; background:rgba(15,23,42,.96); border-top:1px solid var(--line); padding:10px 12px calc(10px + env(safe-area-inset-bottom)); }
+  .bar .in { max-width:640px; margin:0 auto; display:flex; gap:8px; } .bar button { flex:1; height:48px; font-size:1rem; }
+  .err { color:var(--bad); font-size:.9rem; min-height:1.2em; margin:6px 0; }
+  .pg { display:flex; align-items:center; gap:10px; padding:12px; border:1px solid var(--line); border-radius:12px; background:var(--card); margin-bottom:8px; }
+  .pg div { flex:1; min-width:0; } .pg b { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .pg small { color:var(--mut); font-size:.78rem; display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .pg button { height:36px; font-size:.85rem; }
+  .share { display:grid; gap:8px; } .share .link { font-family:ui-monospace,Menlo,monospace; font-size:.85rem; color:var(--acc); word-break:break-all; }
+  .resp { border-top:1px solid var(--line); padding:10px 0; font-size:.9rem; } .resp small { color:var(--mut); }
+  .hint { color:var(--mut); font-size:.8rem; margin:6px 0 10px; }
+  .hidden { display:none !important; }
+  .gap { height:12px; } .lbl { font-size:.8rem; color:var(--mut); }
+  .rtop { margin:0 0 6px; } .rtop h2 { flex:1; margin:0; } .rtop button { height:36px; }
+  #new { width:100%; height:50px; font-size:1.05rem; }
+  .toast { position:fixed; bottom:88px; left:50%; transform:translateX(-50%); background:var(--ok); color:#0b1220; padding:8px 16px; border-radius:20px; font-weight:600; opacity:0; transition:opacity .2s; pointer-events:none; }
+  .toast.show { opacity:1; }
+  .empty { color:var(--mut); text-align:center; padding:24px 8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <!-- list of my pages -->
+  <section id="v-list">
+    <div class="top"><a href="/" aria-label="Back to the toolbox">‹</a><h1>Page Maker</h1></div>
+    <p class="who">Signed in as __ME__</p>
+    <button id="new" class="big">+ New page</button>
+    <div class="gap"></div>
+    <div id="pages"></div>
+  </section>
+
+  <!-- editor -->
+  <section id="v-edit" class="hidden">
+    <div class="top"><button class="icon" id="back" aria-label="Back to my pages">‹</button><h1 id="etitle">New page</h1></div>
+    <p class="who" id="eowner"></p>
+    <div class="card">
+      <label class="f">Web address
+        <div class="addr"><span>southbayca.org/site-</span><input id="slug" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="your-name"></div>
+      </label>
+      <div class="astat" id="astat"></div>
+      <label class="f">Page title<input id="title" maxlength="100" placeholder="Emma's 16th Birthday"></label>
+      <div class="lbl">Colors<div class="sws" id="sws"></div></div>
+      <div class="gap"></div>
+      <div class="lbl">Cover photo (optional)</div>
+      <img id="coverimg" class="cover hidden" alt="">
+      <div class="row2"><button class="sec" id="coverbtn">Add cover photo</button><button class="bad hidden" id="coverdel">Remove</button></div>
+    </div>
+    <div id="blocks"></div>
+    <div class="card">
+      <h2>Add to the page</h2>
+      <div class="adds">
+        <button class="sec" data-add="text">Text</button>
+        <button class="sec" data-add="photos">Photos</button>
+        <button class="sec" data-add="button">Button</button>
+        <button class="sec" data-add="countdown">Countdown</button>
+        <button class="sec" data-add="map">Map</button>
+        <button class="sec" data-add="rsvp">RSVP form</button>
+        <button class="sec" data-add="contact">Contact form</button>
+      </div>
+    </div>
+    <div class="card hidden" id="sharecard">
+      <h2>Your page is live</h2>
+      <div class="share">
+        <div class="link" id="publink"></div>
+        <div class="row2"><button id="copylink">Copy link</button><button class="sec" id="openlink">Open</button></div>
+        <button class="sec" id="respbtn">Replies</button>
+        <button class="sec" id="copyedit">Copy edit link (let someone help edit)</button>
+        <p class="hint">The edit link only works for people signed in with an @southbayca.org email.</p>
+        <button class="bad" id="delpage">Delete this page</button>
+      </div>
+    </div>
+    <div class="card hidden" id="respcard">
+      <div class="top rtop"><h2>Replies</h2><button class="sec" id="csv">Download</button></div>
+      <div id="resps"></div>
+    </div>
+  </section>
+</div>
+<div class="bar hidden" id="bar"><div class="in"><button id="save">Publish</button></div></div>
+<input type="file" id="file" accept="image/*" multiple class="hidden">
+<div class="toast" id="toast"></div>
+
+<script nonce="__NONCE__">
+(function () {
+  var STYLES = __STYLES__;
+  var ZONES = [["America/Los_Angeles", "Pacific"], ["America/Denver", "Mountain"], ["America/Phoenix", "Arizona"], ["America/Chicago", "Central"], ["America/New_York", "Eastern"], ["America/Anchorage", "Alaska"], ["Pacific/Honolulu", "Hawaii"], ["UTC", "UTC"]];
+  var NAMES = { text: "Text", photos: "Photos", button: "Button", countdown: "Countdown", map: "Map", form: "Form" };
+  var $ = function (id) { return document.getElementById(id); };
+  function el(tag, attrs, kids) {
+    var e = document.createElement(tag);
+    for (var k in attrs || {}) { if (k === "text") e.textContent = attrs[k]; else if (k === "class") e.className = attrs[k]; else if (k.slice(0, 2) === "on") e.addEventListener(k.slice(2), attrs[k]); else e.setAttribute(k, attrs[k]); }
+    (kids || []).forEach(function (c) { if (c) e.appendChild(c); });
+    return e;
+  }
+  function toast(t) { var x = $("toast"); x.textContent = t; x.classList.add("show"); setTimeout(function () { x.classList.remove("show"); }, 1500); }
+  function api(path, opt) {
+    opt = opt || {}; opt.headers = opt.headers || {};
+    if (state.key) opt.headers["x-edit-key"] = state.key;
+    return fetch("/pm/api/" + path, opt).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || "Something went wrong"); return j; }); });
+  }
+  function copy(s, msg) { navigator.clipboard.writeText(s).then(function () { toast(msg || "Copied"); }, function () { prompt("Copy this:", s); }); }
+
+  var state = { slug: "", saved: false, key: "", page: null, dirty: false };
+  function blank() { return { title: "", style: "midnight", cover: null, blocks: [{ t: "text", h: "", body: "" }] }; }
+
+  // ---------- list ----------
+  function showList() {
+    if (state.dirty && !confirm("Leave without publishing your changes?")) return;
+    state = { slug: "", saved: false, key: "", page: null, dirty: false };
+    history.replaceState(null, "", "/pm");
+    $("v-list").classList.remove("hidden"); $("v-edit").classList.add("hidden"); $("bar").classList.add("hidden");
+    var box = $("pages"); box.textContent = ""; box.appendChild(el("div", { class: "empty", text: "Loading…" }));
+    api("pages").then(function (j) {
+      box.textContent = "";
+      if (!j.pages.length) { box.appendChild(el("div", { class: "empty", text: "You haven't made any pages yet." })); return; }
+      j.pages.forEach(function (p) {
+        box.appendChild(el("div", { class: "pg" }, [
+          el("div", {}, [el("b", { text: p.title || p.slug }), el("small", { text: "southbayca.org/site-" + p.slug + (p.responses ? " · " + p.responses + " repl" + (p.responses === 1 ? "y" : "ies") : "") })]),
+          el("button", { class: "sec", text: "Edit", onclick: function () { openPage(p.slug, ""); } })
+        ]));
+      });
+    }).catch(function (e) { box.textContent = ""; box.appendChild(el("div", { class: "empty", text: e.message })); });
+  }
+  $("new").addEventListener("click", function () { edit("", blank(), false); });
+  $("back").addEventListener("click", showList);
+
+  function openPage(slug, key) {
+    state.key = key;
+    api("page/" + slug).then(function (j) { edit(slug, j.page, true, j.mine ? "" : "Made by " + j.owner + ". You're helping edit it."); })
+      .catch(function (e) { alert(e.message); showList(); });
+  }
+
+  // ---------- editor ----------
+  var sws = $("sws");
+  Object.keys(STYLES).forEach(function (k) {
+    var b = el("button", { class: "sw", "aria-label": k + " colors", onclick: function () { state.page.style = k; paintStyle(); dirty(); } });
+    b.style.background = "linear-gradient(135deg," + STYLES[k][0] + " 55%," + STYLES[k][3] + " 55%)"; b.dataset.k = k; sws.appendChild(b);
+  });
+  function paintStyle() { Array.prototype.forEach.call(sws.children, function (b) { b.classList.toggle("on", b.dataset.k === state.page.style); }); }
+  function dirty() { state.dirty = true; }
+
+  function edit(slug, page, saved, note) {
+    state.slug = slug; state.page = page; state.saved = saved; state.dirty = false;
+    $("v-list").classList.add("hidden"); $("v-edit").classList.remove("hidden"); $("bar").classList.remove("hidden");
+    $("etitle").textContent = saved ? "Edit page" : "New page";
+    $("eowner").textContent = note || "";
+    $("slug").value = slug; $("slug").disabled = saved; $("astat").textContent = saved ? "This address can't be changed." : ""; $("astat").className = "astat";
+    $("title").value = page.title || "";
+    $("save").textContent = saved ? "Save changes" : "Publish";
+    paintStyle(); paintCover(); drawBlocks(); paintShare();
+    $("respcard").classList.add("hidden");
+    window.scrollTo(0, 0);
+  }
+  var checkT = 0;
+  $("slug").addEventListener("input", function () {
+    var v = this.value.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+/, "").replace(/--+/g, "-").slice(0, 40);
+    if (v !== this.value) this.value = v;
+    state.slug = v; dirty();
+    clearTimeout(checkT); var a = $("astat"); a.textContent = ""; a.className = "astat";
+    if (v.length < 3) return;
+    checkT = setTimeout(function () { api("check?slug=" + encodeURIComponent(v.replace(/-$/, ""))).then(function (j) { a.textContent = j.ok ? "✓ Available" : j.why; a.className = "astat " + (j.ok ? "ok" : "no"); }); }, 350);
+  });
+  $("title").addEventListener("input", function () {
+    state.page.title = this.value; dirty();
+    if (!state.saved && !$("slug").dataset.touched) { var s = this.value.toLowerCase().replace(/['’]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40); $("slug").value = s; $("slug").dispatchEvent(new Event("input")); }
+  });
+  $("slug").addEventListener("keydown", function () { this.dataset.touched = "1"; });
+
+  // photos
+  var pickFor = null;
+  function pick(fn, multi) { pickFor = fn; var f = $("file"); f.multiple = !!multi; f.value = ""; f.click(); }
+  $("file").addEventListener("change", function () {
+    var files = Array.prototype.slice.call(this.files || []), fn = pickFor;
+    if (!files.length || !fn) return;
+    toast("Uploading " + files.length + " photo" + (files.length > 1 ? "s" : "") + "…");
+    files.reduce(function (p, file) { return p.then(function () { return upload(file).then(fn); }); }, Promise.resolve())
+      .catch(function (e) { alert(e.message || "Couldn't upload that photo."); });
+  });
+  function upload(file) {
+    return createImageBitmap(file, { imageOrientation: "from-image" }).then(function (bmp) {
+      var s = Math.min(1, 1600 / Math.max(bmp.width, bmp.height)), c = document.createElement("canvas");
+      c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
+      var g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
+      return new Promise(function (res) { c.toBlob(res, "image/jpeg", 0.82); });
+    }).then(function (blob) { return api("img", { method: "POST", headers: { "content-type": "image/jpeg" }, body: blob }); }).then(function (j) { return j.id; });
+  }
+  function paintCover() {
+    var c = state.page.cover;
+    $("coverimg").classList.toggle("hidden", !c); if (c) $("coverimg").src = "/pmimg/" + c;
+    $("coverdel").classList.toggle("hidden", !c); $("coverbtn").textContent = c ? "Change cover" : "Add cover photo";
+  }
+  $("coverbtn").addEventListener("click", function () { pick(function (id) { state.page.cover = id; paintCover(); dirty(); }, false); });
+  $("coverdel").addEventListener("click", function () { state.page.cover = null; paintCover(); dirty(); });
+
+  // blocks
+  function offset(ms, zone) {
+    var p = {}; new Intl.DateTimeFormat("en-US", { timeZone: zone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" })
+      .formatToParts(new Date(ms)).forEach(function (x) { p[x.type] = +x.value; });
+    return (Date.UTC(p.year, p.month - 1, p.day, p.hour % 24, p.minute, p.second) - ms) / 60000;
+  }
+  function toMs(date, time, zone) {
+    var d = (date || "").split("-"), t = (time || "00:00").split(":"); if (d.length !== 3) return 0;
+    var guess = Date.UTC(+d[0], +d[1] - 1, +d[2], +t[0], +t[1]), ms = guess - offset(guess, zone) * 60000;
+    return ms - (offset(ms, zone) - offset(guess, zone)) * 60000;
+  }
+  function fromMs(ms, zone) {
+    var p = {}; new Intl.DateTimeFormat("en-US", { timeZone: zone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })
+      .formatToParts(new Date(ms)).forEach(function (x) { p[x.type] = x.value; });
+    return [p.year + "-" + p.month + "-" + p.day, (p.hour === "24" ? "00" : p.hour) + ":" + p.minute];
+  }
+  function field(label, input) { return el("label", { class: "f" }, [document.createTextNode(label), input]); }
+  function inp(b, key, attrs) {
+    var i = el(attrs && attrs.multiline ? "textarea" : "input", attrs && attrs.multiline ? { rows: attrs.rows || 5, maxlength: attrs.max || 8000, placeholder: attrs.ph || "" } : { maxlength: (attrs && attrs.max) || 120, placeholder: (attrs && attrs.ph) || "", type: (attrs && attrs.type) || "text" });
+    i.value = b[key] || ""; i.addEventListener("input", function () { b[key] = i.value; dirty(); });
+    return i;
+  }
+  function blockUI(b, i) {
+    var n = state.page.blocks.length, kids = [];
+    if (b.t === "text") { kids.push(field("Heading (optional)", inp(b, "h"))); kids.push(field("Text", inp(b, "body", { multiline: true, ph: "Write anything. Leave a blank line between paragraphs. **Stars** make it bold." }))); }
+    if (b.t === "photos") {
+      var th = el("div", { class: "thumbs" });
+      (b.imgs || []).forEach(function (id, k) { th.appendChild(el("div", {}, [el("img", { src: "/pmimg/" + id, alt: "" }), el("button", { "aria-label": "Remove photo", text: "✕", onclick: function () { b.imgs.splice(k, 1); dirty(); drawBlocks(); } })])); });
+      kids.push(th);
+      kids.push(el("button", { class: "sec", text: "Add photos", onclick: function () { pick(function (id) { (b.imgs = b.imgs || []).push(id); dirty(); drawBlocks(); }, true); } }));
+      kids.push(el("div", { class: "gap" }));
+      kids.push(field("Caption (optional)", inp(b, "cap", { max: 300 })));
+    }
+    if (b.t === "button") { kids.push(field("Button words", inp(b, "label", { max: 60, ph: "Buy tickets" }))); kids.push(field("Goes to (web address, email or phone)", inp(b, "url", { max: 500, ph: "https://… or mailto:you@southbayca.org" }))); }
+    if (b.t === "map") kids.push(field("Address or place", inp(b, "q", { max: 200, ph: "Lawndale Civic Center" })));
+    if (b.t === "form") {
+      kids.push(field("Heading", inp(b, "h", { ph: b.kind === "rsvp" ? "RSVP" : "Get in touch" })));
+      kids.push(el("p", { class: "hint", text: b.kind === "rsvp" ? "Guests give their name, email, yes/no/maybe, party size and a note. Replies show up here under Replies." : "Visitors give their name, email, phone and a message. Replies show up here under Replies." }));
+    }
+    if (b.t === "countdown") {
+      b.z = b.z || "America/Los_Angeles";
+      var dt = b.at ? fromMs(b.at, b.z) : ["", "00:00"];
+      var di = el("input", { type: "date" }), ti = el("input", { type: "time" }), zs = el("select", {});
+      di.value = dt[0]; ti.value = dt[1];
+      ZONES.forEach(function (z) { var o = el("option", { value: z[0], text: z[1] + " time" }); zs.appendChild(o); }); zs.value = b.z;
+      function upd() { b.z = zs.value; b.at = toMs(di.value, ti.value, b.z); dirty(); }
+      [di, ti, zs].forEach(function (x) { x.addEventListener("input", upd); x.addEventListener("change", upd); });
+      kids.push(field("Heading (optional)", inp(b, "label", { max: 80, ph: "Counting down to the big day" })));
+      kids.push(el("div", { class: "row2" }, [field("Date", di), field("Time", ti)]));
+      kids.push(field("Time zone", zs));
+    }
+    return el("div", { class: "blk" }, [
+      el("div", { class: "bh" }, [
+        el("b", { text: b.t === "form" ? (b.kind === "rsvp" ? "RSVP form" : "Contact form") : NAMES[b.t] }),
+        i > 0 ? el("button", { "aria-label": "Move up", text: "↑", onclick: function () { move(i, -1); } }) : null,
+        i < n - 1 ? el("button", { "aria-label": "Move down", text: "↓", onclick: function () { move(i, 1); } }) : null,
+        el("button", { "aria-label": "Remove", text: "✕", onclick: function () { if (confirm("Remove this " + (NAMES[b.t] || "part").toLowerCase() + "?")) { state.page.blocks.splice(i, 1); dirty(); drawBlocks(); } } })
+      ])
+    ].concat(kids));
+  }
+  function move(i, d) { var a = state.page.blocks, x = a[i]; a[i] = a[i + d]; a[i + d] = x; dirty(); drawBlocks(); }
+  function drawBlocks() { var box = $("blocks"); box.textContent = ""; state.page.blocks.forEach(function (b, i) { box.appendChild(blockUI(b, i)); }); }
+  Array.prototype.forEach.call(document.querySelectorAll("[data-add]"), function (btn) {
+    btn.addEventListener("click", function () {
+      var k = btn.dataset.add, b = k === "rsvp" || k === "contact" ? { t: "form", kind: k, h: "" } : k === "photos" ? { t: "photos", imgs: [] } : k === "countdown" ? { t: "countdown", z: "America/Los_Angeles" } : { t: k };
+      state.page.blocks.push(b); dirty(); drawBlocks();
+      var all = document.querySelectorAll(".blk"); all[all.length - 1].scrollIntoView({ behavior: "smooth", block: "center" });
+      if (k === "photos") pick(function (id) { b.imgs.push(id); drawBlocks(); }, true);
+    });
+  });
+
+  // save
+  $("save").addEventListener("click", function () {
+    var slug = (state.slug || "").replace(/-$/, ""), btn = this;
+    if (slug.length < 3) { alert("Pick a web address (at least 3 letters)."); $("slug").focus(); return; }
+    if (!state.page.title.trim()) { alert("Give the page a title."); $("title").focus(); return; }
+    var bad = state.page.blocks.filter(function (b) { return b.t === "countdown" && !b.at; });
+    if (bad.length) { alert("Pick a date for the countdown."); return; }
+    btn.disabled = true;
+    api("page/" + slug, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(state.page) }).then(function (j) {
+      var first = !state.saved;
+      state.slug = slug; state.saved = true; state.dirty = false;
+      if (j.editKey) { state.key = j.editKey; try { localStorage.setItem("pm-key-" + slug, j.editKey); } catch (e) {} }
+      $("slug").disabled = true; $("astat").textContent = ""; $("save").textContent = "Save changes"; $("etitle").textContent = "Edit page";
+      paintShare(); toast(first ? "Published!" : "Saved");
+      if (first) $("sharecard").scrollIntoView({ behavior: "smooth", block: "center" });
+    }).catch(function (e) { alert(e.message); }).then(function () { btn.disabled = false; });
+  });
+  function pub() { return "https://southbayca.org/site-" + state.slug; }
+  function paintShare() {
+    $("sharecard").classList.toggle("hidden", !state.saved);
+    if (!state.saved) return;
+    $("publink").textContent = pub().replace("https://", "");
+    var k = state.key; try { k = k || localStorage.getItem("pm-key-" + state.slug) || ""; } catch (e) {}
+    state.key = k; $("copyedit").classList.toggle("hidden", !k);
+  }
+  $("copylink").addEventListener("click", function () { copy(pub(), "Link copied"); });
+  $("openlink").addEventListener("click", function () { window.open(pub(), "_blank", "noopener"); });
+  $("copyedit").addEventListener("click", function () { copy(location.origin + "/pm#edit=" + state.slug + "." + state.key, "Edit link copied"); });
+  $("delpage").addEventListener("click", function () {
+    if (!confirm("Delete " + pub().replace("https://", "") + "? The page and its replies will be gone for good.")) return;
+    api("page/" + state.slug, { method: "DELETE" }).then(function () { state.dirty = false; toast("Deleted"); showList(); }).catch(function (e) { alert(e.message); });
+  });
+
+  // replies
+  var lastResp = [];
+  $("respbtn").addEventListener("click", function () {
+    var card = $("respcard"), box = $("resps");
+    card.classList.remove("hidden"); box.textContent = "Loading…";
+    api("page/" + state.slug + "/responses").then(function (j) {
+      lastResp = j.responses; box.textContent = "";
+      if (!j.responses.length) { box.appendChild(el("div", { class: "empty", text: "No replies yet." })); return; }
+      var yes = j.responses.filter(function (r) { return r.attending === "Yes"; });
+      if (j.responses.some(function (r) { return r.kind === "rsvp"; })) box.appendChild(el("p", { class: "hint", text: yes.length + " yes · " + yes.reduce(function (s, r) { return s + (r.guests || 1); }, 0) + " people coming" }));
+      j.responses.forEach(function (r) {
+        var lines = [r.attending ? r.attending + (r.attending === "Yes" ? " · party of " + r.guests : "") : "", r.email, r.phone, r.message].filter(Boolean);
+        box.appendChild(el("div", { class: "resp" }, [el("b", { text: r.name }), document.createTextNode(" "), el("small", { text: new Date(r.at).toLocaleString() })].concat(lines.map(function (l) { return el("div", { text: l }); }))));
+      });
+      card.scrollIntoView({ behavior: "smooth", block: "start" });
+    }).catch(function (e) { box.textContent = e.message; });
+  });
+  $("csv").addEventListener("click", function () {
+    if (!lastResp.length) return;
+    var cols = ["at", "kind", "name", "email", "phone", "attending", "guests", "message"];
+    var q = function (v) { v = v == null ? "" : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    var csv = [cols.join(",")].concat(lastResp.map(function (r) { return cols.map(function (c) { return q(c === "at" ? new Date(r.at).toISOString() : r[c]); }).join(","); })).join("\n");
+    var a = el("a", { href: URL.createObjectURL(new Blob([csv], { type: "text/csv" })), download: state.slug + "-replies.csv" }); document.body.appendChild(a); a.click(); a.remove();
+  });
+
+  window.addEventListener("beforeunload", function (e) { if (state.dirty) { e.preventDefault(); e.returnValue = ""; } });
+  var m = location.hash.match(/^#edit=([a-z0-9-]{3,40})\.([A-Za-z0-9_-]{10,40})$/);
+  if (m) openPage(m[1], m[2]); else showList();
+})();
+</script>
+</body>
+</html>

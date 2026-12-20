@@ -14,6 +14,7 @@ ICONS = {
  'time': '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
  'news': '<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M7 9h10M7 12.5h10M7 16h6"/>',
  'accident': '<path d="M5 16V11l2-4.5h10L19 11v5"/><path d="M4 16h16v2.5H4z"/><circle cx="8" cy="13" r=".9"/><circle cx="16" cy="13" r=".9"/><path d="M12 2.5v2M7.2 3.6l1 1.6M16.8 3.6l-1 1.6"/>',
+ 'pm': '<rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M3.5 8.5h17M6.5 6.2h.01M9 6.2h.01M7 12h6M7 15.5h10"/>',
  'date': '<rect x="4" y="5.5" width="16" height="14.5" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>',
 }
 def tile(k, name, line):
@@ -307,6 +308,7 @@ body = '''<body>
       %s
       %s
       %s
+      %s
     </div>
     <div class="hint thold">Touch and hold a tile to rearrange.</div>
   </section>
@@ -426,7 +428,7 @@ body = '''<body>
 </script>
 </body>
 </html>''' % (tile('passwords','Passwords','Strong or easy to remember'), tile('tape','Tape Measure','Feet, inches and fractions'),
-              tile('time','Time Math','Add up hours and shifts'), tile('date','Date Math','Days between, deadlines, countdowns'), tile('news','News Feed','Sports, politics, local and crime'), tile('accident','Accident Exchange','Swap info with one QR code'),
+              tile('time','Time Math','Add up hours and shifts'), tile('date','Date Math','Days between, deadlines, countdowns'), tile('news','News Feed','Sports, politics, local and crime'), tile('accident','Accident Exchange','Swap info with one QR code'), tile('pm','Page Maker','Make a page at southbayca.org'),
               pw_markup, pw_script, open(D+'tools.js').read() + '\n' + open(D+'cdbuild.js').read(), open(D+'reorder.js').read(), open(D+'news.js').read(), open(D+'scanner.js').read(), open(D+'accident.js').read())
 
 head = '''<!DOCTYPE html>
@@ -456,7 +458,8 @@ assert '`' not in page or True
 
 qrlib = open(D+'qrlib.js').read().strip()
 words = open(D+'words.js').read().strip()
-tail = open(D+'cdfont.js').read() + '\n' + open(D+'countdown.js').read() + '\n' + open(D+'worker_tail.js').read()
+tail = (open(D+'cdfont.js').read() + '\n' + open(D+'countdown.js').read() + '\n' + open(D+'pm.js').read() + '\n'
+        + 'const PM_PAGE = ' + json.dumps(open(D+'pm_builder.html').read()) + ';\n\n' + open(D+'worker_tail.js').read())
 tail = tail.replace('const VERSION = "pg-v14"', 'const VERSION = "tb-v%s"' % open(D+'VERSION').read().strip())
 tail = tail.replace('name: "Dear Family Password Generator"', 'name: "Dear Family Toolbox"')
 tail = tail.replace('short_name: "Passwords"', 'short_name: "Toolbox"')

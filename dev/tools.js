@@ -36,6 +36,7 @@
   function route() {
     var v = location.hash.replace(/^#\/?/, "") || (PG_HOST ? "passwords" : "home");
     if (/^\/j\//.test(location.pathname)) v = "accident"; // someone opened an accident exchange link
+    if (v === "pm") { location.href = "/pm"; return; } // Page Maker is its own page (behind the family sign-in)
     if (!VIEWS[v]) v = "home";
     Object.keys(VIEWS).forEach(function (k) { $("v-" + k).classList.toggle("hidden", k !== v); });
     $("title").textContent = VIEWS[v][0];

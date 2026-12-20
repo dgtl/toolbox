@@ -498,6 +498,17 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url), { pathname } = url;
 
+    // southbayca.org itself: only Page Maker pages (/site-<name>) and their photos live here
+    if (url.hostname === PM_HOST) {
+      if (pathname === "/") return new Response('<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>southbayca.org</title><body style="font:17px system-ui;background:#0f172a;color:#94a3b8;display:grid;place-items:center;min-height:90vh;margin:0">southbayca.org',
+        { headers: { ...COMMON, "content-type": "text/html; charset=utf-8" } });
+      try { const r = await pmPublic(request, env, url, pathname); if (r) return r; }
+      catch (e) { return new Response("Something went wrong. Try again in a minute.", { status: 502 }); }
+      return new Response("Not found", { status: 404 });
+    }
+    if (pathname === "/pm" || pathname.startsWith("/pm/")) return pmBuilder(request, env, url, pathname);
+    if (pathname.startsWith("/pmimg/")) return (await pmPublic(request, env, url, pathname)) || new Response("Not found", { status: 404 });
+
     if (pathname === "/api/news") {
       const tab = url.searchParams.get("tab") || "", sub = url.searchParams.get("sub") || "all";
       if (!/^(sports|politics|local|crime)$/.test(tab) || !/^[a-z]{1,12}$/.test(sub)) return new Response("Bad request", { status: 400 });
