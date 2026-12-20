@@ -9,6 +9,8 @@
   // Only reachable on the custom domains, so Cloudflare Access always sits in front of /pm
   "workers_dev": false,
   "preview_urls": false,
+  // Cloudflare Access team for the Page Maker lock (tools.southbayca.org/pm, emails ending @southbayca.org)
+  "vars": { "ACCESS_TEAM": "laapoadgtl.cloudflareaccess.com" },
   "d1_databases": [
     { "binding": "ACCDB", "database_name": "toolbox-accident", "database_id": "ac68b8f1-4820-40be-a54a-bac27f08fa5f" }
   ],

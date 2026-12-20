@@ -26,7 +26,7 @@ async function pmUser(request, env) {
     if (env.ACCESS_AUD && ![].concat(pay.aud).includes(env.ACCESS_AUD)) return { err: "signin" };
     const email = String(pay.email || "").toLowerCase();
     if (!email.endsWith("@" + PM_DOMAIN)) return { err: "domain", email };
-    return { email };
+    return { email, aud: [].concat(pay.aud)[0] };
   } catch (e) { return { err: "signin" }; }
 }
 
@@ -191,7 +191,7 @@ async function pmApi(request, env, url, pathname, user) {
   const D = await pmDb(env), me = user.email;
   const o = request.headers.get("origin");
   if (request.method !== "GET" && o && o !== url.origin) return pmJson({ error: "forbidden" }, 403);
-  if (pathname === "/pm/api/me") return pmJson({ email: me });
+  if (pathname === "/pm/api/me") return pmJson({ email: me, aud: user.aud });
   if (pathname === "/pm/api/pages") {
     const r = await D.prepare("SELECT p.slug, p.data, p.updated, (SELECT COUNT(*) FROM pm_resp r WHERE r.slug = p.slug) AS n FROM pm_pages p WHERE p.owner = ? ORDER BY p.updated DESC").bind(me).all();
     return pmJson({ pages: r.results.map((x) => ({ slug: x.slug, title: JSON.parse(x.data).title, updated: x.updated, responses: x.n })) });
